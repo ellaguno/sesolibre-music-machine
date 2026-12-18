@@ -53,6 +53,13 @@
     #taller select { width: auto; min-width: 140px; }
     #tKeys { width: 100%; height: 96px; display: block; border-radius: 6px; cursor: pointer; touch-action: none; }
     body.taller #info, body.taller #transport, body.taller #hint { display: none; }
+    #editor { left: 14px; right: 14px; bottom: 84px; height: 46vh; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    #editor .trow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    #editor label { color: var(--dim); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    #editor button { padding: 4px 9px; }
+    #edInfo { color: var(--dim); font-size: 12px; margin-left: auto; }
+    #edRoll { flex: 1; min-height: 0; width: 100%; display: block; border-radius: 6px; touch-action: none; }
+    body.editando #hint { display: none; }
     #insts select { width: auto; max-width: 190px; padding: 2px 4px; font-size: 12px; }
     #info li.user { color: var(--fg); }
     #hint { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 12px; }
@@ -74,6 +81,7 @@
     <button id="openMidi">Abrir MIDI…</button>
     <button id="openConfig">⚙ Configuración…</button>
     <button id="openTaller">Taller de instrumentos</button>
+    <button id="openEditor" title="Editar las notas del MIDI">✎ Editor MIDI</button>
     <button id="export" class="primary">Exportar para Blender</button>
     <button id="rigs" title="Escribe rigs/<máquina>.glb con todas las piezas y sus propiedades smm_* (ver docs/RIGS.md)">Rigs base para artistas</button>
     <div id="status"></div>
@@ -118,6 +126,26 @@
     </div>
     <canvas id="tKeys"></canvas>
     <div class="note" id="tHelp">Toca con el ratón o con el teclado: Z S X D C V G B H N J M (octava baja) y Q 2 W 3 E R 5 T 6 Y 7 U (alta). Flechas: cambiar de octava. Arrastra para girar la cámara.</div>
+  </div>
+  <div id="editor" class="panel" hidden>
+    <div class="trow">
+      <strong>Editor MIDI</strong>
+      <label>Parte <select id="edPart"></select></label>
+      <label>Rejilla <select id="edGrid">
+        <option value="1">negra</option><option value="0.5">corchea</option><option value="0.25" selected>semicorchea</option>
+        <option value="0.125">fusa</option><option value="0.3333333">tresillo de corchea</option><option value="0">libre</option>
+      </select></label>
+      <label>Fuerza <input type="range" id="edVel" min="1" max="127" value="96" /></label>
+      <button id="edUndo" title="Deshacer (Ctrl+Z)">↶</button>
+      <button id="edRedo" title="Rehacer (Ctrl+Mayús+Z)">↷</button>
+      <button id="edDel" title="Borrar (Supr)">Borrar</button>
+      <button id="edRevert" title="Volver al MIDI original">Original</button>
+      <button id="edSave" title="Descargar el MIDI editado">Guardar .mid</button>
+      <span id="edInfo"></span>
+      <button id="closeEditor" title="Cerrar">✕</button>
+    </div>
+    <canvas id="edRoll"></canvas>
+    <div class="note">Clic: seleccionar (Mayús suma) · arrastrar: mover · borde derecho: alargar · doble clic: nota nueva · recuadro: seleccionar varias · franja de abajo: fuerza · Supr, Ctrl+Z, Ctrl+A, Ctrl+C/V, flechas · rueda: subir/bajar, Mayús+rueda: tiempo, Ctrl+rueda: zoom, Alt+rueda: alto de fila</div>
   </div>
   <div id="hint">Espacio: tocar/pausa · arrastra un .mid o una imagen aquí · clic en la partitura para saltar</div>
   <div id="transport" class="panel">

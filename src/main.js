@@ -10,6 +10,7 @@ import { exportForBlender } from './export/blender.js';
 import { loadOverrides } from './machines/index.js';
 import { exportRigs } from './export/rigs.js';
 import { createTaller } from './taller.js';
+import { createEditor } from './editor.js';
 import { attachEffects } from './scene/effects.js';
 import { attachFireworks } from './scene/fireworks.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -72,7 +73,7 @@ function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s
 const PI_KEY = (name) => `smm:instrumentos:${name}`;
 function loadPartInst(name) { try { return JSON.parse(localStorage.getItem(PI_KEY(name)) || '{}'); } catch { return {}; } }
 
-async function load(bytes, name, keepT = false) {
+async function load(bytes, name, keepT = false, fromEditor = false) {
   player.stop();
   $('play').textContent = '▶';
   if (state.perf) scene.remove(state.perf.root);
@@ -80,6 +81,7 @@ async function load(bytes, name, keepT = false) {
   if (!score.notes.length) throw new Error('El MIDI no tiene notas');
   if (state.name !== name) state.partInst = loadPartInst(name);
   state.bytes = bytes; state.name = name;
+  if (!fromEditor) editor.setSource(bytes, name);
   const perf = buildPerformance(score, bank, overrides, state.partInst);
   attachEffects(perf, COLORS, { lights: cfg.fxLights, lasers: cfg.fxLasers, intensity: cfg.fxIntensity,
     camera: (t) => (state.camMode === 'cine' && state.cine ? state.cine.at(t).pos : camera.position) });
@@ -162,6 +164,25 @@ function drawPlayhead() {
   g.fillStyle = '#fff';
   g.fillRect(x - 1, 0, 2 * devicePixelRatio, c.height);
 }
+
+// Editor MIDI: cada cambio rearma la actuación en el mismo punto (y sigue sonando si sonaba)
+const editor = createEditor({
+  getT: () => state.t,
+  seek: (t) => state.perf && seek(t),
+  isPlaying: () => player.playing,
+  status,
+  colorOfPart: (key) => { const p = state.perf?.parts.find((x) => x.key === key); return p?.machines.length ? colorOf(p.machines[0]) : null; },
+  onChange: async (bytes) => {
+    if (!state.name) return;
+    const was = player.playing;
+    if (was) state.t = player.time();
+    while (state.busy) await new Promise((r) => setTimeout(r, 50));
+    await load(bytes, state.name, true, true);
+    if (was) { player.play(state.t); $('play').textContent = '❚❚'; }
+  },
+});
+$('openEditor').onclick = () => (editor.active ? editor.close() : editor.open());
+$('closeEditor').onclick = () => editor.close();
 
 function seek(t) {
   state.t = Math.max(0, Math.min(state.perf.duration, t));
@@ -348,6 +369,7 @@ function frame() {
     if (state.camMode === 'cine') state.cine.apply(camera, state.t);
     $('time').textContent = `${fmt(state.t)} / ${fmt(perf.duration)}`;
     drawPlayhead();
+    if (editor.active) editor.frame();
   }
   if (state.camMode === 'libre') controls.update();
   draw();
@@ -373,4 +395,4 @@ demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
-window.__smm = { state, player, scene, camera, controls, renderer, stage, taller, draw, composer };
+window.__smm = { state, player, scene, camera, controls, renderer, stage, taller, editor, draw, composer };

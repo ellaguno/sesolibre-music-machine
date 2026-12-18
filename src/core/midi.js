@@ -135,3 +135,74 @@ export function writeMidi({ bpm = 120, division = 480, tracks }) {
   }
   return new Uint8Array(out);
 }
+
+// --- Documento editable: el MIDI en ticks, con su mapa de tempo, listo para volver a escribirse.
+// Conserva pistas (mismo orden y número, así las claves pista:canal no cambian), nombres,
+// cambios de programa y tempo. Se pierden controladores y pitch bend, que el visor no usa.
+export function midiToDoc(midi) {
+  let id = 0;
+  const tempos = [];
+  const tracks = midi.tracks.map((tr) => {
+    const open = new Map(), notes = [], programs = [];
+    for (const e of tr.events) {
+      if (e.kind === 'tempo') tempos.push({ tick: e.tick, usPerBeat: e.usPerBeat });
+      else if (e.kind === 'program') programs.push({ tick: e.tick, ch: e.ch, program: e.program });
+      else if (e.kind === 'on') {
+        const k = e.ch * 128 + e.note;
+        if (!open.has(k)) open.set(k, []);
+        open.get(k).push(e);
+      } else if (e.kind === 'off') {
+        const on = open.get(e.ch * 128 + e.note)?.shift();
+        if (on) notes.push({ id: ++id, tick: on.tick, len: Math.max(1, e.tick - on.tick), note: on.note, vel: on.vel, ch: on.ch });
+      }
+    }
+    notes.sort((a, b) => a.tick - b.tick || a.note - b.note);
+    return { name: tr.name, programs, notes };
+  });
+  tempos.sort((a, b) => a.tick - b.tick);
+  if (!tempos.length || tempos[0].tick > 0) tempos.unshift({ tick: 0, usPerBeat: 500000 });
+  return { division: midi.division, tempos, tracks, nextId: id + 1 };
+}
+
+// Conversión ticks ↔ segundos según el mapa de tempo del documento.
+export function tempoMap(doc) {
+  const segs = [];
+  let sec = 0;
+  doc.tempos.forEach((tp, i) => {
+    if (i > 0) sec += (tp.tick - doc.tempos[i - 1].tick) * doc.tempos[i - 1].usPerBeat / 1e6 / doc.division;
+    segs.push({ tick: tp.tick, sec, spt: tp.usPerBeat / 1e6 / doc.division });
+  });
+  return {
+    toSec(tick) { let s = segs[0]; for (const g of segs) { if (g.tick <= tick) s = g; else break; } return s.sec + (tick - s.tick) * s.spt; },
+    toTick(sec) { let s = segs[0]; for (const g of segs) { if (g.sec <= sec) s = g; else break; } return s.tick + (sec - s.sec) / s.spt; },
+  };
+}
+
+export function writeDoc(doc) {
+  const out = [];
+  const push = (...b) => { for (const x of b) out.push(x); };
+  const u32 = (v) => push((v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+  const u16 = (v) => push((v >>> 8) & 255, v & 255);
+  const vlq = (v, arr) => { const bytes = [v & 0x7f]; while ((v >>>= 7)) bytes.unshift((v & 0x7f) | 0x80); for (const b of bytes) arr.push(b); };
+  const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
+  push(...ascii('MThd')); u32(6); u16(1); u16(doc.tracks.length); u16(doc.division);
+  doc.tracks.forEach((tr, ti) => {
+    const ev = [];
+    if (ti === 0) for (const tp of doc.tempos) ev.push({ tick: tp.tick, o: 0, b: [0xff, 0x51, 3, (tp.usPerBeat >> 16) & 255, (tp.usPerBeat >> 8) & 255, tp.usPerBeat & 255] });
+    for (const p of tr.programs) ev.push({ tick: p.tick, o: 1, b: [0xc0 | p.ch, p.program] });
+    for (const n of tr.notes) {
+      const tick = Math.max(0, Math.round(n.tick)), len = Math.max(1, Math.round(n.len));
+      ev.push({ tick, o: 3, b: [0x90 | n.ch, n.note, Math.max(1, Math.min(127, Math.round(n.vel)))] });
+      ev.push({ tick: tick + len, o: 2, b: [0x80 | n.ch, n.note, 0] }); // los "off" antes que los "on" del mismo tick
+    }
+    ev.sort((a, b) => a.tick - b.tick || a.o - b.o);
+    const body = [];
+    if (tr.name) { const nm = [...new TextEncoder().encode(tr.name)]; vlq(0, body); body.push(0xff, 0x03); vlq(nm.length, body); for (const b of nm) body.push(b); }
+    let last = 0;
+    for (const e of ev) { vlq(e.tick - last, body); for (const b of e.b) body.push(b); last = e.tick; }
+    vlq(0, body); body.push(0xff, 0x2f, 0);
+    push(...ascii('MTrk')); u32(body.length);
+    for (const b of body) out.push(b);
+  });
+  return new Uint8Array(out);
+}
