@@ -3,3 +3,5 @@ dist/
 export/
 renders/
 *.blend1
+samples/
+public/banco/

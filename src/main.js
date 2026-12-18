@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { parseMidi, midiToScore } from './core/midi.js';
 import { buildPerformance } from './core/performance.js';
-import { RealtimePlayer, prewarm } from './audio/engine.js';
+import { RealtimePlayer, prepare } from './audio/engine.js';
+import { Bank } from './audio/bank.js';
 import { createStage } from './scene/stage.js';
 import { createCineCam } from './scene/cinecam.js';
 import { exportForBlender } from './export/blender.js';
@@ -27,7 +28,8 @@ controls.minDistance = 0.6;
 controls.maxDistance = 25;
 
 const stage = createStage(scene, renderer);
-const player = new RealtimePlayer();
+const bank = new Bank();
+const player = new RealtimePlayer(bank);
 const COLORS = { marimba: '#e0a64b', bass: '#6fb3d9', drums: '#d9685f' };
 
 const state = { perf: null, cine: null, t: 0, camMode: 'cine', project: 'engranajes', busy: false };
@@ -46,22 +48,25 @@ addEventListener('resize', resize);
 
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, '0')}`; }
 
-function load(bytes, name) {
+async function load(bytes, name) {
   player.stop();
   if (state.perf) scene.remove(state.perf.root);
   const score = midiToScore(parseMidi(bytes));
   if (!score.notes.length) throw new Error('El MIDI no tiene notas');
-  const perf = buildPerformance(score);
+  const perf = buildPerformance(score, bank);
   scene.add(perf.root);
   state.perf = perf;
   state.cine = createCineCam(perf);
   state.t = 0;
   state.project = name.replace(/\.(mid|midi)$/i, '').replace(/[^\w\-áéíóúñ]+/gi, '_');
   player.setPerformance(perf);
-  prewarm(perf, 48000);
+  state.busy = true;
+  await prepare(perf, bank, status);
+  state.busy = false;
+  status(bank.ok ? '' : 'Sin banco de muestras: sonido sintético (python3 tools/build_bank.py)');
   $('piece').textContent = name.replace(/\.(mid|midi)$/i, '');
   $('meta').textContent = `${score.notes.length} notas · ${Math.round(score.bpm)} bpm · ${fmt(perf.duration)}`;
-  $('insts').innerHTML = perf.instruments.map((i) => `<li><i style="background:${COLORS[i.kind]}"></i>${i.name} — ${i.notes.length} notas</li>`).join('');
+  $('insts').innerHTML = perf.parts.map((p) => `<li><i style="background:${p.machine ? COLORS[{ drums: 'drums', bass: 'bass', marimba: 'marimba' }[p.machine]] : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.what}${p.machine ? '' : ' <em>(solo sonido)</em>'}</li>`).join('');
   perf.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   drawRoll();
 }
@@ -142,7 +147,7 @@ segmented('stageSeg', (v) => stage.setMode(v));
 
 async function openFile(file) {
   if (/\.midi?$/i.test(file.name)) {
-    try { load(new Uint8Array(await file.arrayBuffer()), file.name); status(''); }
+    try { await load(new Uint8Array(await file.arrayBuffer()), file.name); }
     catch (err) { status(`Error: ${err.message}`); }
   } else if (file.type.startsWith('image/')) {
     const img = new Image();
@@ -168,7 +173,7 @@ $('export').onclick = async () => {
   state.busy = true;
   player.stop(); $('play').textContent = '▶';
   try {
-    const r = await exportForBlender({ perf: state.perf, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
+    const r = await exportForBlender({ perf: state.perf, bank, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
     status(`Listo: ${r.frames} frames → export/${state.project}/`);
   } catch (err) {
     console.error(err);
@@ -195,6 +200,6 @@ function frame() {
 
 // Arranque con la obra demo
 resize();
-fetch('/demo/engranajes.mid').then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), 'Engranajes.mid'));
+bank.load().then(() => fetch('/demo/engranajes.mid')).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), 'Engranajes.mid'));
 frame();
 window.__smm = { state, player, scene, camera, controls };

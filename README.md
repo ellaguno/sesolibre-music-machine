@@ -2,14 +2,15 @@
 
 Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene dos caras:
 
-- **Visor / diseñador en tiempo real** (Three.js): carga un MIDI, lo toca con sonido sintetizado y muestra las máquinas tocándolo. Puedes mover la cámara libre o ver la "cámara de cine".
+- **Visor / diseñador en tiempo real** (Three.js): carga un MIDI, lo toca con grabaciones reales y muestra las máquinas tocándolo. Puedes mover la cámara libre o ver la "cámara de cine".
 - **Render final en Blender**: el visor exporta la escena animada (GLB) y el audio (WAV). Un script de Blender la renderiza con EEVEE o Cycles, en tu máquina o en una granja.
 
 ## Uso rápido
 
 ```bash
 npm install
-npm run dev          # http://localhost:5178
+python3 tools/build_bank.py   # arma el banco de sonidos (una vez; ver "Sonido")
+npm run dev                   # http://localhost:5178
 ```
 
 - **Espacio** toca o pausa. Haz clic o arrastra sobre la partitura para saltar.
@@ -35,22 +36,51 @@ Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A
 MIDI → src/core/midi.js (notas en segundos, con cambios de tempo)
      → src/core/performance.js (asigna pistas a máquinas: canal 10 → batería, la pista más grave → bajo, el resto → marimba)
      → src/instruments/*  (cada máquina: geometría + update(t) como función pura del tiempo)
-     → src/audio/*        (banco sintético: el mismo sonido en vivo y en el WAV exportado)
+     → src/audio/*        (banco de muestras + síntesis: el mismo sonido en vivo y en el WAV exportado)
      → src/export/blender.js (hornea la animación a 30 fps en el GLB, con la cámara de cine)
      → blender/render.py
 ```
 
 La clave es la **anticipación**: como la obra se conoce completa, cada martillo, pistón o carro empieza a moverse antes de la nota (`strikeCurve` en `src/core/motion.js`) y el contacto cae exactamente en el tiempo de la nota. Toda la animación es una función pura de `t`, así que adelantar o retroceder es instantáneo y el render en Blender es idéntico al visor.
 
+## Sonido
+
+Las notas suenan con grabaciones reales. `tools/build_bank.py` lee las muestras crudas y deja en `public/banco/` un banco en Opus con su índice `banco.json`. El inventario completo, con fuentes y licencias, está en [docs/INVENTARIO.md](docs/INVENTARIO.md).
+
+Fuentes (no se versionan; solo el script). Para bajar la selección de VSCO-2 CE:
+
+```bash
+git clone --filter=blob:none --no-checkout --depth 1 https://github.com/sgossner/VSCO-2-CE.git samples/vsco2-ce
+cd samples/vsco2-ce && git sparse-checkout set --cone Strings "Brass/Trumpet" "Brass/F Horn" "Brass/Tenor Trombone" "Brass/Tuba" Woodwinds "Percussion/Marimba" "Percussion/Xylo" "Percussion/Glock" "Percussion/Timpani" "VSCO 1 Percussion/drums" && git checkout master
+```
+
+
+- `samples/vsco2-ce/`: selección de [VSCO-2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0), con cuerdas, metales, maderas y percusión.
+- `../sesolibre-music/assets/audio/raw/vsco-256/`: vibráfono, campanas y toms.
+- `../sesolibre-sonidos/assets/`: piano Salamander (CC-BY 3.0) y cantos de aves de xeno-canto (CC-BY 4.0).
+- `../sesolibre-music/assets/audio/events/`: crujidos de madera (CC-BY 4.0).
+
+Las fuentes **CC-BY exigen crédito**: el visor las incluye en `meta.json` al exportar, para la descripción del video.
+
+Cómo se elige qué suena:
+
+- **Instrumento:** primero por el nombre de la pista ("Flauta", "Mirlo", "Cuerdas pizzicato"…), luego por el programa General MIDI. Las pistas de "cuerdas" o "metales" se reparten por registro entre las secciones. Un MIDI sin programas ni nombres usa la heurística original: la pista más grave va al bajo y el resto a la marimba.
+- **Articulación:** las notas cortas usan staccato y las largas, sostenido, que dura lo que la nota y se apaga con naturalidad.
+- **Muestra:** la grabación de altura más cercana, la capa de intensidad según la velocidad y repeticiones alternadas. La elección es determinista, así que el WAV exportado suena igual que el visor.
+- **Mezcla:** panorama de orquesta vista desde el público y reverberación de sala, con más envío para cuerdas y aves.
+- **Aves:** cada canto se recortó en llamadas sueltas que se disparan como notas, afinadas como máximo ±4 semitonos. Program 123 de GM o una pista llamada "Mirlo", "Pájaro", etc.
+
+Las partes sin máquina todavía suenan (aparecen como "solo sonido" en el visor).
+
 ### Máquinas actuales
 
 | Máquina | Mecánica | Sonido |
 |---|---|---|
-| Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Síntesis modal (parciales 1 : 3.93 : 9.2) más resonador |
-| Bajo de riel | Carro con banda y poleas que viaja a la cuerda, se inclina por inercia y pulsa | Karplus-Strong con posición de pulsado |
-| Batería de pistones | Pistones neumáticos (bombo, caja, toms), brazos para hihat y platillo | Síntesis de percusión más siseo neumático antes de cada golpe |
+| Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Marimba, xilófono, vibráfono o glockenspiel reales |
+| Bajo de riel | Carro con banda y poleas que viaja a la cuerda, se inclina por inercia y pulsa | Contrabajo pizzicato real y crujidos en los saltos largos |
+| Batería de pistones | Pistones neumáticos (bombo, caja, toms), brazos para hihat y platillo | Caja, toms, platillo y pandero reales; bombo y hi-hat sintéticos; siseo neumático antes de cada golpe |
 
-`npm run demo` regenera la obra demo original *Engranajes* (`tools/make-demo.js`).
+`npm run demo` regenera la obra demo original *Engranajes* en su versión orquestal (`tools/make-demo.js`).
 
 ### Tiempos medidos (Quadro P1000, 1080p)
 
@@ -65,6 +95,6 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 - Escenario: HDRI y ciclorama con imagen proyectada también en el render de Blender.
 - Modelos de alta calidad hechos en Blender que reemplacen la geometría procedural (el visor los cargaría en glTF).
-- Muestras reales (SFZ/SoundFont) como alternativa al banco sintético.
+- Máquinas para cuerdas, metales, maderas y un pájaro autómata.
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.

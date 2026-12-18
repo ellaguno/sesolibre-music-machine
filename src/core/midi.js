@@ -72,8 +72,11 @@ export function midiToScore(midi) {
   const notes = [];
   midi.tracks.forEach((tr, ti) => {
     const open = new Map();
+    const prog = {};
     for (const e of tr.events) {
+      if (e.kind === 'program') prog[e.ch] = e.program;
       if (e.kind === 'on') {
+        e.program = prog[e.ch] ?? null;
         const k = e.ch * 128 + e.note;
         if (!open.has(k)) open.set(k, []);
         open.get(k).push(e);
@@ -82,7 +85,7 @@ export function midiToScore(midi) {
         const on = st && st.shift();
         if (on) {
           const t = toSec(on.tick);
-          notes.push({ t, dur: Math.max(0.03, toSec(e.tick) - t), note: on.note, vel: on.vel / 127, ch: on.ch, track: ti, trackName: tr.name });
+          notes.push({ t, dur: Math.max(0.03, toSec(e.tick) - t), note: on.note, vel: on.vel / 127, ch: on.ch, track: ti, trackName: tr.name, program: on.program });
         }
       }
     }
@@ -123,7 +126,8 @@ export function writeMidi({ bpm = 120, division = 480, tracks }) {
     }
     ev.sort((a, b) => a.tick - b.tick || (b.off ? 1 : 0) - (a.off ? 1 : 0));
     const body = [];
-    vlq(0, body); const nm = ascii(tr.name); body.push(0xff, 0x03); vlq(nm.length, body); body.push(...nm);
+    vlq(0, body); const nm = [...new TextEncoder().encode(tr.name)]; body.push(0xff, 0x03); vlq(nm.length, body); body.push(...nm);
+    if (tr.program != null) { vlq(0, body); body.push(0xc0 | tr.ch, tr.program); }
     let last = 0;
     for (const e of ev) { vlq(e.tick - last, body); body.push(...e.b); last = e.tick; }
     vlq(0, body); body.push(0xff, 0x2f, 0);

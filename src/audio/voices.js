@@ -176,16 +176,26 @@ export function voiceData(key, sr) {
   return d;
 }
 
-// Respuesta al impulso para reverberación (determinista).
-export function impulseResponse(sr, seconds = 2.4) {
+// Respuesta al impulso de una sala (determinista): reflexiones tempranas + cola difusa
+// que se oscurece con el tiempo, decorrelacionada entre canales.
+export function impulseResponse(sr, seconds = 2.8) {
   const len = Math.floor(sr * seconds);
   const L = new Float32Array(len), R = new Float32Array(len);
   const rl = rng(5), rr = rng(9);
-  const lpL = biquad('lp', 6000, 0.7, sr), lpR = biquad('lp', 6000, 0.7, sr);
+  // la cola se filtra cada vez más: el aire y las paredes absorben los agudos
+  let lpL = 0, lpR = 0;
   for (let i = 0; i < len; i++) {
     const t = i / sr;
-    const env = Math.pow(1 - i / len, 2) * Math.exp(-t / 0.7) * Math.min(1, t / 0.008);
-    L[i] = lpL(rl()) * env; R[i] = lpR(rr()) * env;
+    const env = Math.pow(1 - i / len, 1.5) * Math.exp(-t / 0.62) * Math.min(1, t / 0.025);
+    const a = 0.35 + 0.6 * Math.exp(-t / 0.5); // coeficiente del pasa-bajos
+    lpL += a * (rl() - lpL); lpR += a * (rr() - lpR);
+    L[i] = lpL * env; R[i] = lpR * env;
+  }
+  // reflexiones tempranas (paredes y piso)
+  const taps = [[0.011, 0.5, -0.3], [0.017, 0.42, 0.35], [0.023, 0.35, 0.1], [0.031, 0.3, -0.45], [0.041, 0.24, 0.4], [0.053, 0.2, -0.2], [0.067, 0.16, 0.3]];
+  for (const [d, g, pan] of taps) {
+    const k = Math.floor(d * sr);
+    L[k] += g * (1 - pan) * 0.6; R[k] += g * (1 + pan) * 0.6;
   }
   return [L, R];
 }
