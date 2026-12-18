@@ -213,12 +213,21 @@ function frame() {
 
 // Arranque con la obra demo
 resize();
-const DEMOS = { engranajes: 'Engranajes', fragua: 'La fragua' };
+const DEMOS = {
+  engranajes: 'Engranajes',
+  fragua: 'La fragua',
+  'primera-noel': 'The First Noel (villancico)',
+  'villancico-willis': 'Carol, R. S. Willis (villancico)',
+  'nuz-my-dzis': 'Nuż my dziś krześcijani (villancico polaco)',
+  kontakion: 'Kontakion de Navidad, Bortniansky',
+};
+const demoSel = $('demoSel');
+for (const [id, name] of Object.entries(DEMOS)) demoSel.add(new Option(name, id));
 function loadDemo(id) {
-  document.querySelectorAll('#demoSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === id));
+  demoSel.value = id;
   return fetch(`/demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
 }
-$('demoSeg').onclick = (e) => { const v = e.target.dataset?.v; if (v && !state.busy) loadDemo(v); };
+demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();

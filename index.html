@@ -24,6 +24,7 @@
     .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
     .seg button { flex: 1; border-radius: 0; border: 0; }
     .seg button.on { background: rgba(224,166,75,0.22); color: var(--acc); }
+    select { background: #1d1b19; color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; font: inherit; width: 100%; }
     button { background: rgba(255,255,255,0.06); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; cursor: pointer; }
     button:hover { background: rgba(255,255,255,0.12); }
     button.primary { background: var(--acc); color: #1a1206; border-color: transparent; font-weight: 600; }
@@ -52,7 +53,7 @@
     <label>Escenario</label>
     <div class="seg" id="stageSeg"><button data-v="vacio" class="on">Vacío</button><button data-v="ciclorama">Ciclorama</button></div>
     <label>Obra demo</label>
-    <div class="seg" id="demoSeg"><button data-v="engranajes" class="on">Engranajes</button><button data-v="fragua">La fragua</button></div>
+    <select id="demoSel"></select>
     <button id="openMidi">Abrir MIDI…</button>
     <button id="openImg">Imagen de fondo…</button>
     <button id="export" class="primary">Exportar para Blender</button>

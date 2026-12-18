@@ -96,7 +96,7 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 
 Cada máquina se puede rehacer en Blender sin programar: **Rigs base para artistas** escribe `rigs/<máquina>.glb`, se edita con el panel de `blender/rig_kit.py` y se exporta a `public/maquinas/<máquina>.glb`, que el visor usa en lugar del modelo procedural. Guía completa: [docs/RIGS.md](docs/RIGS.md).
 
-`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). En el visor se eligen en **Obra demo**, o con `?demo=fragua` en la dirección.
+`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). También orquesta cuatro villancicos de dominio público del Mutopia Project (`tools/orquestar-villancicos.js`, créditos en [public/obras/villancicos/LEEME.md](public/obras/villancicos/LEEME.md)): separa las cuatro voces corales, las reparte entre violín, flauta, corno, chelo, contrabajo, marimba, teclado y mirlo, y toca dos estrofas, la segunda con todo el conjunto. En el visor se eligen en **Obra demo**, o con `?demo=fragua`, `?demo=primera-noel`, `?demo=villancico-willis`, `?demo=nuz-my-dzis` o `?demo=kontakion` en la dirección.
 
 Las máquinas se acomodan solas en filas según las que use cada obra (`layoutMachines` en `src/machines/index.js`).
 
