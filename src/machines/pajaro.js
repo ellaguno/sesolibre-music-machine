@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { materials, mesh, rod } from '../scene/materials.js';
+import { materials, mesh, rod, twoSided } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
 
 // Pájaro autómata: ave de latón en una jaula sobre un pedestal. Abre el pico durante
@@ -79,67 +79,134 @@ export const pajaro = {
     const perchY = cy + 0.2;
     g.add(rod(new THREE.Vector3(-cr, perchY, 0), new THREE.Vector3(cr, perchY, 0), 0.008, M.rosewood, 10));
 
-    // Ave
+    // Ave: mirlo (Turdus merula) macho, de plumaje negro, pico y anillo ocular naranjas.
     const bird = new THREE.Group();
     bird.name = 'Pajaro_cuerpo';
-    bird.position.set(0, perchY + 0.07, 0);
+    bird.position.set(0, perchY + 0.062, 0);
     rig(bird, 'golpe', 'pos.y', { reposo: 0, carga: -0.012, contacto: 0.008, ventana: 0.2, asiento: 0.15 });
     g.add(bird);
+    // Patas con dedos que abrazan la percha (tres adelante, uno atrás)
     for (const s of [-1, 1]) {
-      const leg = rod(new THREE.Vector3(s * 0.018, -0.03, 0), new THREE.Vector3(s * 0.02, -0.065, 0.005), 0.003, M.darkSteel, 6);
-      bird.add(leg);
+      const hip = new THREE.Vector3(s * 0.016, -0.03, 0.004), knee = new THREE.Vector3(s * 0.017, -0.05, -0.004), foot = new THREE.Vector3(s * 0.017, -0.062, 0.002);
+      bird.add(rod(hip, knee, 0.0035, M.feather, 6), rod(knee, foot, 0.0022, M.birdLeg, 6));
+      for (const [dx, dz] of [[-0.6, 1], [0, 1.15], [0.6, 1], [0, -0.9]]) {
+        const tip = new THREE.Vector3(foot.x + dx * 0.006, foot.y - 0.008, foot.z + dz * 0.012);
+        bird.add(rod(foot, tip, 0.0013, M.birdLeg, 5));
+      }
     }
+    // Cuerpo: gota (pecho redondo, se afina hacia la cola)
     const chest = new THREE.Group();
     chest.name = 'Pajaro_pecho';
-    const body = mesh(new THREE.SphereGeometry(0.06, 32, 24), M.feather);
-    body.scale.set(0.85, 0.8, 1.35);
-    chest.add(body);
+    const bodyGeo = new THREE.SphereGeometry(0.05, 40, 28);
+    const pp = bodyGeo.attributes.position;
+    for (let k = 0; k < pp.count; k++) {
+      const x = pp.getX(k), y = pp.getY(k), z = pp.getZ(k);
+      const back = Math.max(0, -z / 0.05);           // 0 al frente, 1 atrás
+      const sq = 1 - 0.45 * back * back;
+      const belly = y < 0 ? 1.05 : 0.95;
+      pp.setXYZ(k, x * 0.82 * sq, y * 0.85 * sq * belly + back * 0.012, z * 1.45);
+    }
+    bodyGeo.computeVertexNormals();
+    chest.add(mesh(bodyGeo, M.feather));
+    chest.rotation.x = -0.3; // postura erguida
     rig(chest, 'vibrar', 'scale', { amp: 0.06, decay: 0.15 });
     bird.add(chest);
-    // alas
+    // Alas plegadas: capas de plumas (cobertoras cortas arriba, primarias largas abajo)
     for (const s of [-1, 1]) {
-      const wing = mesh(new THREE.SphereGeometry(0.05, 20, 12), M.brass);
-      wing.scale.set(0.25, 0.6, 1.4);
-      wing.position.set(s * 0.045, 0.005, -0.015);
-      wing.rotation.x = 0.25;
+      const wing = new THREE.Group();
+      wing.position.set(s * 0.034, 0.016, 0.018);
+      wing.rotation.set(-0.3, s * -0.1, 0);
+      for (let r = 0; r < 3; r++) {
+        const n = 6 - r, len = 0.04 + r * 0.03;
+        for (let k = 0; k < n; k++) {
+          const f = mesh(featherGeo(len, 0.016 - r * 0.002), twoSided(M.feather));
+          f.position.set(s * 0.003 * (2 - r), -0.005 * r - k * 0.002, -k * 0.008);
+          f.rotation.set(0, Math.PI, s * (1.35 - 0.05 * r)); // de canto contra el costado
+          wing.add(f);
+        }
+      }
       bird.add(wing);
     }
-    // cola
+    // Cola: abanico de rectrices
     const tail = new THREE.Group();
     tail.name = 'Pajaro_cola';
-    tail.position.set(0, 0.005, -0.075);
-    const feathers = mesh(new THREE.BoxGeometry(0.045, 0.006, 0.11), M.brass);
-    feathers.position.z = -0.05;
-    tail.add(feathers);
-    tail.rotation.x = -0.35;
+    tail.position.set(0, -0.004, -0.06);
+    for (let k = 0; k < 7; k++) {
+      const a = (k - 3) * 0.07;
+      const f = mesh(featherGeo(0.1, 0.018), twoSided(M.feather));
+      f.rotation.set(0, Math.PI + a, 0);
+      f.position.set(Math.sin(a) * 0.004, 0.0006 * Math.abs(k - 3), 0);
+      tail.add(f);
+    }
+    tail.rotation.x = -0.12;
     rig(tail, 'golpe', 'rot.x', { reposo: 0, carga: -0.25, contacto: 0.3, ventana: 0.18, asiento: 0.2 });
     bird.add(tail);
-    // cabeza
+    // Cabeza
     const head = new THREE.Group();
     head.name = 'Pajaro_cabeza';
-    head.position.set(0, 0.05, 0.06);
+    head.position.set(0, 0.052, 0.05);
     rig(head, 'mirar', 'rot.y', { amp: 0.6 });
     bird.add(head);
-    const skull = mesh(new THREE.SphereGeometry(0.034, 28, 20), M.feather);
+    const skull = mesh(new THREE.SphereGeometry(0.027, 32, 24), M.feather);
+    skull.scale.set(0.92, 0.95, 1.12);
     head.add(skull);
+    const neck = mesh(new THREE.SphereGeometry(0.03, 24, 16), M.feather);
+    neck.scale.set(0.85, 1, 0.9);
+    neck.position.set(0, -0.022, -0.012);
+    head.add(neck);
     for (const s of [-1, 1]) {
-      const eye = mesh(new THREE.SphereGeometry(0.007, 12, 10), M.ebony);
-      eye.position.set(s * 0.026, 0.008, 0.016);
-      head.add(eye);
+      const ringE = mesh(new THREE.TorusGeometry(0.0062, 0.0018, 8, 20), M.beak);
+      const eye = mesh(new THREE.SphereGeometry(0.0055, 16, 12), M.eye);
+      const ex = s * 0.0215, ey = 0.006, ez = 0.012;
+      ringE.position.set(ex, ey, ez);
+      ringE.lookAt(new THREE.Vector3(ex * 3, ey, ez + 0.01));
+      eye.position.set(ex * 0.97, ey, ez);
+      head.add(ringE, eye);
     }
-    const upperBeak = mesh(new THREE.ConeGeometry(0.012, 0.045, 12), M.brass);
-    upperBeak.rotation.x = Math.PI / 2;
-    upperBeak.position.set(0, 0.002, 0.052);
+    // Pico: mitad superior fija, inferior articulada
+    const upperBeak = mesh(beakGeo(0.032, 0.0085, 0.006, 1), M.beak);
+    upperBeak.position.set(0, -0.001, 0.022);
     head.add(upperBeak);
     const jaw = new THREE.Group();
     jaw.name = 'Pajaro_pico';
-    jaw.position.set(0, -0.006, 0.03);
-    const lowerBeak = mesh(new THREE.ConeGeometry(0.009, 0.038, 12), M.copper);
-    lowerBeak.rotation.x = Math.PI / 2;
-    lowerBeak.position.z = 0.019;
+    jaw.position.set(0, -0.003, 0.02);
+    const lowerBeak = mesh(beakGeo(0.028, 0.0075, 0.004, -1), M.beak);
+    lowerBeak.position.z = 0.002;
     jaw.add(lowerBeak);
     rig(jaw, 'sostener', 'rot.x', { reposo: 0, activo: 0.45, ataque: 0.03, suelta: 0.06 });
     head.add(jaw);
     return g;
   },
 };
+
+// Pluma: lámina lanceolada con raquis central levemente arqueada; la base en el origen y la
+// punta hacia +z.
+function featherGeo(len, wid) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0);
+  sh.bezierCurveTo(wid * 0.6, len * 0.15, wid * 0.55, len * 0.75, 0.0, len);
+  sh.bezierCurveTo(-wid * 0.45, len * 0.75, -wid * 0.5, len * 0.15, 0, 0);
+  const g = new THREE.ShapeGeometry(sh, 10);
+  g.rotateX(Math.PI / 2); // al plano XZ, punta hacia +z
+  const p = g.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k), z = p.getZ(k);
+    p.setY(k, -Math.abs(x) * 0.25 + (z / len) ** 2 * len * -0.08);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// Media mandíbula: cono aplanado y curvo (dir 1 arriba, -1 abajo), punta hacia +z.
+function beakGeo(len, wid, hgt, dir) {
+  const g = new THREE.ConeGeometry(1, 1, 16, 6, false, 0, Math.PI);
+  g.rotateX(Math.PI / 2);                     // punta hacia +z
+  g.rotateZ(dir > 0 ? 0 : Math.PI);           // media mitad hacia arriba o abajo
+  const p = g.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const z = p.getZ(k) + 0.5;                // 0 base, 1 punta
+    p.setXYZ(k, p.getX(k) * wid, p.getY(k) * hgt - dir * z * z * hgt * 0.5, z * len);
+  }
+  g.computeVertexNormals();
+  return g;
+}

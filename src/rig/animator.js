@@ -92,6 +92,9 @@ const tmpQ = new THREE.Quaternion();
 const toBlender = (ch, v) => (ch.kind === 'rot' ? (v * 180) / Math.PI : v) * (ch.sign || 1);
 const toInternal = (ch, b) => (ch.kind === 'rot' ? (b * Math.PI) / 180 : b) * (ch.sign || 1);
 
+// Acciones que devuelven un desplazamiento alrededor de 0; en canales de escala se suman a 1.
+const OFFSET = new Set(['oscilar', 'resonar', 'golpe', 'arco', 'mirar', 'girar']);
+
 function apply(node, base, ch, v) {
   if (ch.kind === 'pos') { node.position.copy(base.pos); node.position[ch.axis] += v; }
   else if (ch.kind === 'rot') { node.quaternion.copy(base.quat).multiply(tmpQ.setFromAxisAngle(AX[ch.axis], v)); }
@@ -155,7 +158,7 @@ export class RigMachine {
         v = src ? toInternal(a.p.ch, (a.p.factor ?? 1) * toBlender(src.p.ch, src.out)) : 0;
       } else v = a.fn(a, t);
       a.out = v;
-      apply(a.node, a.base, a.p.ch, v);
+      apply(a.node, a.base, a.p.ch, a.p.ch.kind === 'scale' && OFFSET.has(a.p.accion) ? 1 + v : v);
       if (a.p.accion === 'carro' && a.p.inclinar) {
         const acc = (a.fn(a, t + this.h) - 2 * v + a.fn(a, t - this.h)) / (this.h * this.h);
         const tilt = Math.max(-0.25, Math.min(0.25, acc * a.p.inclinar.k));
