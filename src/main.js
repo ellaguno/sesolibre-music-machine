@@ -172,6 +172,18 @@ const editor = createEditor({
   isPlaying: () => player.playing,
   status,
   colorOfPart: (key) => { const p = state.perf?.parts.find((x) => x.key === key); return p?.machines.length ? colorOf(p.machines[0]) : null; },
+  // Suena la nota tocada en el editor, con el instrumento y la máquina de su parte
+  onPreview: async (key, notes) => {
+    const perf = state.perf;
+    if (!perf?.preview) return;
+    // sin los ruidos previos de la máquina (soplido del pistón): la nota suena en cuanto se toca
+    const evs = notes.slice(0, 6).flatMap((n) => perf.preview(key, n.note, n.vel / 127, Math.min(1.2, Math.max(0.25, n.dur))) || []).filter((e) => e.t >= 0);
+    const files = evs.filter((e) => e.file).map((e) => e.file);
+    if (files.length) await bank.ensure(files);
+    const ctx = player.ensure();
+    const t0 = ctx.currentTime + 0.04;
+    for (const ev of evs) player.playAt({ ...ev, gainMul: (ev.gainMul ?? 1) * 0.9 }, t0 + ev.t);
+  },
   onChange: async (bytes) => {
     if (!state.name) return;
     const was = player.playing;

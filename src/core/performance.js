@@ -127,6 +127,27 @@ export function buildPerformance(score, bank, overrides, partInst) {
     score, instruments, root, events, duration: score.duration + 3, parts: summary,
     files: [...new Set(events.filter((e) => e.file).map((e) => e.file))],
     update(t) { for (const i of instruments) i.update(t); },
+    // Una nota suelta de una parte, resuelta como las de la obra (instrumento, articulación,
+    // muestra, paneo de su máquina): la usa el editor MIDI para que suene al tocarla.
+    preview(key, note, vel, dur = 0.5) {
+      const p = parts.find((x) => x.key === key);
+      if (!p) return null;
+      const n = { t: 0, dur, vel, note };
+      let r;
+      if (p.drums) r = { n, inst: 'bateria', voice: drumVoice(note) };
+      else if (p.res.perc) r = { n, inst: 'percusion', art: p.res.perc };
+      else {
+        const inst = p.res.group ? splitInstrument(p.res.group, note) : p.res.inst;
+        r = { n, inst, art: bank.ok ? chooseArt(bank, inst, p.res.art, dur, beat) : p.res.art };
+      }
+      if (r.inst !== 'bateria') {
+        r.pick = bank.pick(r.inst, r.art, note, vel);
+        if (r.pick && r.inst.startsWith('ave_')) r.soundDur = Math.min(2.5, r.pick.length / r.pick.rate);
+      }
+      const def = machineFor(r.inst);
+      const m = def && instruments.find((i) => i.def?.id === def.id);
+      return noteEvents(r, bank, m?.panOf ? m.panOf(note) : panOf(r.inst));
+    },
     animated() { return instruments.flatMap((i) => i.animated); },
   };
 }

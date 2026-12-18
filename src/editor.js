@@ -16,7 +16,7 @@ const BLACK = new Set([1, 3, 6, 8, 10]);
 const noteName = (n) => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 const clone = (doc) => doc.tracks.map((t) => t.notes.map((n) => ({ ...n })));
 
-export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, status }) {
+export function createEditor({ getT, seek, isPlaying, onChange, onPreview, colorOfPart, status }) {
   const $ = (id) => document.getElementById(id);
   const panel = $('editor'), cv = $('edRoll'), g = cv.getContext('2d');
   const partSel = $('edPart'), gridSel = $('edGrid'), velIn = $('edVel'), info = $('edInfo');
@@ -33,6 +33,11 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
   const snap = (tick) => { const q = gridTicks(); return Math.round(tick / q) * q; };
   const findNote = (id) => { for (const t of doc.tracks) for (const n of t.notes) if (n.id === id) return n; return null; };
   const selected = () => partNotes().filter((n) => sel.has(n.id));
+  // Hace sonar notas de la parte actual (si "Escuchar" está activo)
+  function hear(notes) {
+    if (!onPreview || !$('edHear').checked || !notes.length) return;
+    onPreview(`${part.track}:${part.ch}`, notes.map((n) => ({ note: n.note, vel: n.vel, dur: map.toSec(n.tick + n.len) - map.toSec(n.tick) })));
+  }
 
   function parts() {
     const out = [];
@@ -217,7 +222,8 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
       if (e.shiftKey) { sel.has(h.n.id) ? sel.delete(h.n.id) : sel.add(h.n.id); }
       else if (!sel.has(h.n.id)) sel = new Set([h.n.id]);
       const orig = new Map(selected().map((n) => [n.id, { tick: n.tick, len: n.len, note: n.note }]));
-      drag = { mode: h.edge ? 'len' : 'move', n: h.n, before, orig, grab: map.toTick(secOf(x)), grabNote: noteAt(y), moved: false };
+      drag = { mode: h.edge ? 'len' : 'move', n: h.n, before, orig, grab: map.toTick(secOf(x)), grabNote: noteAt(y), moved: false, heard: h.n.note };
+      if (sel.has(h.n.id)) hear([h.n]);
       lastLen = h.n.len; lastVel = h.n.vel;
     } else {
       if (!e.shiftKey) sel.clear();
@@ -251,6 +257,7 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
       const dn = noteAt(y) - drag.grabNote;
       for (const [id, o] of drag.orig) { const n = findNote(id); n.tick = o.tick + dt; n.note = Math.max(0, Math.min(127, o.note + dn)); }
       drag.moved = drag.moved || dt !== 0 || dn !== 0;
+      if (drag.n.note !== drag.heard) { drag.heard = drag.n.note; hear([drag.n]); }
     } else {
       const end = Math.max(o0.tick + 1, snap(map.toTick(secOf(x))));
       const dl = end - (o0.tick + o0.len);
@@ -264,7 +271,7 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
     const d = drag; drag = null;
     if (!d) return;
     if ((d.mode === 'move' || d.mode === 'len') && d.moved) commit(d.before);
-    else if (d.mode === 'vel' && d.changed) commit(d.before);
+    else if (d.mode === 'vel' && d.changed) { commit(d.before); hear(d.targets.slice(0, 1)); }
     render();
   });
   function setVel(x, y, first) {
@@ -293,6 +300,7 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
     doc.tracks[part.track].notes.push(n);
     sel = new Set([n.id]);
     commit(before);
+    hear([n]);
   });
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -327,6 +335,7 @@ export function createEditor({ getT, seek, isPlaying, onChange, colorOfPart, sta
     const before = snapshot();
     for (const n of s) { n.tick += dt; n.note = Math.max(0, Math.min(127, n.note + dn)); }
     commit(before);
+    if (dn) hear(s);
   }
   function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); changed(); }
   function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); changed(); }
