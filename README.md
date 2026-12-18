@@ -17,6 +17,7 @@ npm run dev                   # http://localhost:5178
 - Arrastra un `.mid` a la ventana para cargar otra obra, o una imagen o un video para usarlos de fondo.
 - **Instrumentos de cada pista:** en el panel de la obra, cada pista tiene una lista para cambiar su instrumento (cualquiera del banco, o una sección de cuerdas o metales); la máquina cambia con él. La elección se recuerda por obra en el navegador; "Automático" vuelve a lo que dice el MIDI.
 - **⚙ Configuración:** fondo de color sólido (el piso se funde con él), degradado, noche estrellada, imagen o video, y la exposición. El video sigue a la música al tocar y al saltar. Al exportar, Blender recibe el color y, si el fondo es un video, el archivo original (`export/<obra>/fondo.*`), que `render.py` pone como película en la pantalla cilíndrica, sincronizada y en bucle.
+- **Luces y láseres:** cada máquina tiene una cabeza móvil en una parrilla colgada sobre el escenario, que la ilumina con su color en cada nota, y un emisor de láser al fondo que dispara un rayo por nota, con un ángulo que depende de la altura de la nota. Los haces se desvanecen cuando la cámara se les acerca. En Configuración se activan, se ajusta su intensidad y el resplandor. En Blender son mallas animadas más una luz de foco real por cabeza, con su intensidad cuadro por cuadro (`meta.json` → `effects.lights`), y un resplandor (glare) en el compositor.
 - **Taller de instrumentos:** muestra una máquina sola para verla y tocarla con el ratón o el teclado de la computadora (Z S X D C… y Q 2 W 3 E…, flechas para la octava), con su sonido, articulaciones, intensidad y una demostración.
 - **Exportar para Blender** escribe `export/<obra>/escena.glb`, `audio.wav` y `meta.json`.
 
@@ -114,7 +115,7 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 ## Próximos pasos
 
-- Escenario: HDRI en el visor, escenas 3D de fondo y efectos (partículas, luces, láseres, fuegos artificiales, agua).
+- Escenario: HDRI en el visor, escenas 3D de fondo y efectos (partículas, fuegos artificiales, balines, agua).
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
 - Máquinas para arpa y percusión orquestal (timbales, campanas).
 - Editor de cámara y de distribución de las máquinas en el escenario.

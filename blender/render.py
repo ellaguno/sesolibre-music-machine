@@ -128,6 +128,71 @@ if bgv and os.path.exists(os.path.join(src, bgv)):
                 iu.use_auto_refresh = True
     print(f"[render] video de fondo: {bgv} ({movie.frame_duration} cuadros)")
 
+# --- Luces de efectos: un foco por cabeza móvil, con la intensidad de cada cuadro ---
+fx = (meta.get("effects") or {}).get("lights") or []
+for L in fx:
+    d = bpy.data.lights.new(L["name"], "SPOT")
+    d.color = L["color"][:3]
+    d.spot_size = 0.42
+    d.spot_blend = 0.6
+    d.shadow_soft_size = 0.05
+    o = bpy.data.objects.new(L["name"], d)
+    o.location = L["from"]
+    tgt = bpy.data.objects.new(L["name"] + "_objetivo", None)
+    tgt.location = L["target"]
+    scene.collection.objects.link(tgt)
+    c = o.constraints.new("TRACK_TO")
+    c.target = tgt
+    c.track_axis = "TRACK_NEGATIVE_Z"
+    c.up_axis = "UP_Y"
+    scene.collection.objects.link(o)
+    prev = None
+    keys = L["keys"]
+    for i, e in enumerate(keys):
+        # sólo donde cambia (y el cuadro anterior, para que las subidas no se suavicen de más)
+        if prev is None or abs(e - prev) > 0.015 or i == len(keys) - 1:
+            if i > 0 and prev is not None and abs(e - prev) > 0.3:
+                d.energy = prev * 900
+                d.keyframe_insert("energy", frame=first + i - 1)
+            d.energy = e * 900
+            d.keyframe_insert("energy", frame=first + i)
+            prev = e
+if fx:
+    print(f"[render] luces de efectos: {len(fx)}")
+
+# Láseres y lentes emiten de verdad (en el GLB son materiales sin luz de color plano)
+for mat in bpy.data.materials:
+    if mat.use_nodes and mat.name.startswith(("Laser_", "Lente_", "Haz_")):
+        for node in mat.node_tree.nodes:
+            if node.type == "EMISSION":
+                node.inputs["Strength"].default_value = 1.5 if mat.name.startswith("Haz_") else 8.0
+
+# Resplandor (láseres, lentes): glare en el compositor
+if fx or any(m.name.startswith("Laser_") for m in bpy.data.materials):
+    try:
+        scene.use_nodes = True
+        tree = scene.node_tree
+        rl = next((n for n in tree.nodes if n.type == "R_LAYERS"), None) or tree.nodes.new("CompositorNodeRLayers")
+        comp = next((n for n in tree.nodes if n.type == "COMPOSITE"), None) or tree.nodes.new("CompositorNodeComposite")
+        glare = tree.nodes.new("CompositorNodeGlare")
+        for kind in ("BLOOM", "FOG_GLOW"):
+            try:
+                glare.glare_type = kind
+                break
+            except TypeError:
+                continue
+        for name, val in (("Threshold", 1.0), ("Strength", 0.6), ("Size", 0.5)):
+            if name in glare.inputs:
+                glare.inputs[name].default_value = val
+        if hasattr(glare, "threshold"):
+            glare.threshold = 1.0
+        if hasattr(glare, "size") and isinstance(getattr(glare, "size"), int):
+            glare.size = 8
+        tree.links.new(rl.outputs["Image"], glare.inputs["Image"])
+        tree.links.new(glare.outputs["Image"], comp.inputs["Image"])
+    except Exception as err:  # el compositor cambió entre versiones: sin resplandor no pasa nada
+        print(f"[render] sin resplandor: {err}")
+
 # --- Motor y calidad ---
 w, h = (int(x) for x in args.res.lower().split("x"))
 scene.render.resolution_x, scene.render.resolution_y = w, h

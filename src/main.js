@@ -10,6 +10,11 @@ import { exportForBlender } from './export/blender.js';
 import { loadOverrides } from './machines/index.js';
 import { exportRigs } from './export/rigs.js';
 import { createTaller } from './taller.js';
+import { attachEffects } from './scene/effects.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MACHINES } from './machines/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +37,13 @@ controls.minDistance = 0.6;
 controls.maxDistance = 25;
 
 const stage = createStage(scene, renderer);
+// Resplandor: sólo lo muy brillante (láseres, lentes) se derrama.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.35, 1.3);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const draw = () => (bloom.strength > 0 ? composer.render() : renderer.render(scene, camera));
 const bank = new Bank();
 const player = new RealtimePlayer(bank);
 const COLORS = { marimba: '#e0a64b', bajo: '#6fb3d9', bateria: '#d9685f', cuerdas: '#c9a0e8', metales: '#f2c94c', maderas: '#7ed3a8', pajaro: '#f08fb3', piano: '#e8e2d0', violin: '#d98a4e', chelo: '#a8583a', guitarra: '#c7b28a' };
@@ -43,6 +55,7 @@ const state = { perf: null, cine: null, t: 0, camMode: 'cine', project: 'engrana
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
+  composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   const roll = $('roll');
@@ -67,6 +80,8 @@ async function load(bytes, name, keepT = false) {
   if (state.name !== name) state.partInst = loadPartInst(name);
   state.bytes = bytes; state.name = name;
   const perf = buildPerformance(score, bank, overrides, state.partInst);
+  attachEffects(perf, COLORS, { lights: cfg.fxLights, lasers: cfg.fxLasers, intensity: cfg.fxIntensity,
+    camera: (t) => (state.camMode === 'cine' && state.cine ? state.cine.at(t).pos : camera.position) });
   scene.add(perf.root);
   state.perf = perf;
   state.cine = createCineCam(perf);
@@ -210,7 +225,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.re
 
 // ---------- Configuración: fondo y exposición (se recuerda entre visitas, salvo los archivos)
 const CFG_KEY = 'smm:config';
-const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3, fxLights: true, fxLasers: true, fxIntensity: 1, fxBloom: 0.6 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
 function showRows() {
   for (const r of $('config').querySelectorAll('[data-for]')) r.hidden = !r.dataset.for.split(' ').includes($('bgMode').value);
 }
@@ -236,6 +251,16 @@ setExposure();
 applyBg({ mode: cfg.mode });
 $('bgMode').onchange = () => applyBg();
 for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
+// Efectos: cambiar luces/láseres/intensidad rearma la obra en el mismo punto
+$('fxLights').checked = cfg.fxLights; $('fxLasers').checked = cfg.fxLasers; $('fxIntensity').value = cfg.fxIntensity; $('fxBloom').value = cfg.fxBloom;
+bloom.strength = cfg.fxBloom;
+const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+for (const id of ['fxLights', 'fxLasers', 'fxIntensity']) $(id).onchange = async () => {
+  Object.assign(cfg, { fxLights: $('fxLights').checked, fxLasers: $('fxLasers').checked, fxIntensity: Number($('fxIntensity').value) });
+  saveCfg();
+  if (state.bytes && !state.busy) await load(state.bytes, state.name, true);
+};
+$('fxBloom').oninput = () => { cfg.fxBloom = bloom.strength = Number($('fxBloom').value); saveCfg(); };
 $('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; showRows(); };
 $('closeConfig').onclick = () => { $('config').hidden = true; };
 
@@ -292,7 +317,7 @@ function frame() {
   if (taller.active) {
     taller.update();
     controls.update();
-    renderer.render(scene, camera);
+    draw();
     return;
   }
   if (perf) {
@@ -307,7 +332,7 @@ function frame() {
     drawPlayhead();
   }
   if (state.camMode === 'libre') controls.update();
-  renderer.render(scene, camera);
+  draw();
 }
 
 // Arranque con la obra demo
@@ -330,4 +355,4 @@ demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
-window.__smm = { state, player, scene, camera, controls, renderer, stage, taller };
+window.__smm = { state, player, scene, camera, controls, renderer, stage, taller, draw, composer };
