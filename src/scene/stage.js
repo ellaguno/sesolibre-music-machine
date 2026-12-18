@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { materials, mesh } from './materials.js';
 
 // Escenario: piso, iluminación y fondo intercambiable.
@@ -11,8 +10,8 @@ export function createStage(scene, renderer) {
   scene.add(group);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.45;
+  scene.environment = pmrem.fromScene(stageEnvironment(), 0.02).texture;
+  scene.environmentIntensity = 1;
   scene.background = new THREE.Color(0x050608);
   scene.fog = new THREE.Fog(0x050608, 12, 30);
 
@@ -37,7 +36,7 @@ export function createStage(scene, renderer) {
   rim.position.set(5, 6, -7);
   rim.target.position.set(0, 0.8, 0);
   lights.add(rim, rim.target);
-  const fill = new THREE.HemisphereLight(0x9fb3c8, 0x120e0a, 0.35);
+  const fill = new THREE.HemisphereLight(0x9fb3c8, 0x2a2018, 0.9);
   lights.add(fill);
 
   // Ciclorama
@@ -92,4 +91,29 @@ export function createStage(scene, renderer) {
   }
 
   return { group, lights, floor, setMode, setImage, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
+}
+
+// Entorno para reflejos: un escenario oscuro con pocas fuentes suaves, alineadas con las luces
+// (clave cálida arriba a la izquierda y al frente, contra fría detrás, una franja cenital y un
+// rebote tenue del piso). Así los barnices muestran un brillo localizado en vez de reflejar
+// una habitación iluminada entera, y los metales conservan reflejos.
+function stageEnvironment() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: 0x3a3a42, side: THREE.BackSide }));
+  env.add(room);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(19, 32), new THREE.MeshBasicMaterial({ color: 0x302b26 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -3;
+  env.add(floor);
+  const panel = (w, h, color, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    m.position.set(...pos);
+    m.lookAt(...look);
+    env.add(m);
+  };
+  panel(5, 3, new THREE.Color(0xffe2c0).multiplyScalar(5), [-8, 12, 10], [0, 0, 0]);   // clave
+  panel(4, 2.5, new THREE.Color(0x8fb4ff).multiplyScalar(3), [9, 9, -12], [0, 0, 0]);  // contra
+  panel(14, 0.8, new THREE.Color(0xffffff).multiplyScalar(1.2), [0, 16, 0], [0, 0, 0]); // franja cenital
+  panel(3, 6, new THREE.Color(0xffffff).multiplyScalar(0.6), [14, 4, 6], [0, 0, 0]);   // relleno lateral
+  return env;
 }

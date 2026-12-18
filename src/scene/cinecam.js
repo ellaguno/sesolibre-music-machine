@@ -70,16 +70,21 @@ export function createCineCam(perf) {
         const f = s.inst.focus, fr = frontOf(s.inst);
         const right = tmp.set(fr.z, 0, -fr.x);
         pos.copy(f).addScaledVector(fr, s.inst.dist - 0.4 * p).addScaledVector(right, side * (1.2 - 0.6 * p));
-        pos.y = 0.35;
-        target.copy(f).add(new THREE.Vector3(0, 0.15, 0));
+        // Ángulo bajo pero por encima de la superficie de trabajo, rasante sobre la máquina
+        // (más abajo se veía sólo la parte inferior de mesas y teclados).
+        pos.y = f.y + 0.1 + 0.05 * p;
+        target.copy(f).add(new THREE.Vector3(0, 0.05, 0));
         break;
       }
       default: { // foco
         const f = s.inst.focus, fr = frontOf(s.inst);
         const right = new THREE.Vector3(fr.z, 0, -fr.x);
-        const d = s.inst.dist - 0.6 * p;
-        pos.copy(f).addScaledVector(fr, d).addScaledVector(right, side * (0.9 - 1.4 * p));
-        pos.y = f.y + 0.6 - 0.2 * p;
+        // Todo escala con la distancia propia de la máquina (2.4 m es la referencia), para que
+        // las pequeñas, como el pájaro, tengan un acercamiento a su medida.
+        const k = s.inst.dist / 2.4;
+        const d = s.inst.dist - 0.6 * k * p;
+        pos.copy(f).addScaledVector(fr, d).addScaledVector(right, side * k * (0.9 - 1.4 * p));
+        pos.y = f.y + k * (0.6 - 0.2 * p);
         target.copy(f);
       }
     }

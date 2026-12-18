@@ -11,8 +11,8 @@ export const pajaro = {
   accepts: (inst) => inst.startsWith('ave_'),
   canonicalNotes: () => [{ note: 72, inst: 'ave_blackbird' }],
   row: 0, hint: 0.45,
-  focus: [0, 1.45, 0],
-  dist: 1.4,
+  focus: [0, 1.4, 0], // el ave en la percha
+  dist: 0.85,
   build() {
     const M = materials();
     const g = new THREE.Group();
