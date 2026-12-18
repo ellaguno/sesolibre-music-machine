@@ -7,9 +7,12 @@ import { cuerdas } from './cuerdas.js';
 import { metales } from './metales.js';
 import { maderas } from './maderas.js';
 import { pajaro } from './pajaro.js';
+import { piano } from './piano.js';
+import { violin, chelo } from './arco.js';
+import { guitarra } from './guitarra.js';
 
 // Orden = prioridad: la primera máquina que acepta un instrumento se lo queda.
-export const MACHINES = [marimba, railbass, pistondrums, cuerdas, metales, maderas, pajaro];
+export const MACHINES = [marimba, railbass, pistondrums, piano, violin, chelo, guitarra, cuerdas, metales, maderas, pajaro];
 
 export const accepts = (def, inst) => (typeof def.accepts === 'function' ? def.accepts(inst) : def.accepts.includes(inst));
 export const machineFor = (inst) => MACHINES.find((d) => accepts(d, inst)) || null;
@@ -55,6 +58,46 @@ export function buildGroup(def, notes, overrides) {
   g.userData.smm_maquina = def.id;
   g.userData.smm_acepta = Array.isArray(def.accepts) ? def.accepts.join(',') : 'ave_*';
   return g;
+}
+
+/**
+ * Acomoda las máquinas presentes en filas (0 al frente, 2 al fondo). Dentro de cada fila se
+ * ordenan por su preferencia (hint: −1 izquierda … 1 derecha) y se reparten según su ancho
+ * real, con una ligera curva para que todas miren al centro.
+ */
+export function layoutMachines(items) {
+  const GAP = 0.75;
+  const box = new THREE.Box3(), size = new THREE.Vector3(), center = new THREE.Vector3();
+  const rows = new Map();
+  for (const it of items) {
+    it.group.position.set(0, 0, 0);
+    it.group.rotation.set(0, 0, 0);
+    it.group.updateMatrixWorld(true);
+    box.setFromObject(it.group);
+    box.getSize(size); box.getCenter(center);
+    it.w = size.x; it.d = size.z; it.cx = center.x; it.cz = center.z;
+    const r = it.def.row ?? 0;
+    if (!rows.has(r)) rows.set(r, []);
+    rows.get(r).push(it);
+  }
+  const order = [...rows.keys()].sort((a, b) => a - b);
+  // Profundidad de cada fila y su posición en z (la primera fila presente queda al frente)
+  let zEdge = 2.6;
+  for (const r of order) {
+    const row = rows.get(r).sort((a, b) => (a.def.hint ?? 0) - (b.def.hint ?? 0));
+    const depth = Math.max(...row.map((i) => i.d));
+    const zc = zEdge - depth / 2;
+    zEdge -= depth + 0.8;
+    const total = row.reduce((s, i) => s + i.w, 0) + GAP * (row.length - 1);
+    let x = -total / 2;
+    for (const it of row) {
+      const cx = x + it.w / 2;
+      x += it.w + GAP;
+      const ry = -cx * 0.07;
+      it.group.rotation.y = ry;
+      it.group.position.set(cx - it.cx, 0, zc - it.cz - 0.04 * cx * cx);
+    }
+  }
 }
 
 export { drumVoice, THREE };

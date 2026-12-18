@@ -10,7 +10,7 @@ export const pajaro = {
   name: 'Pájaro autómata',
   accepts: (inst) => inst.startsWith('ave_'),
   canonicalNotes: () => [{ note: 72, inst: 'ave_blackbird' }],
-  place: [1.5, 2.3, -0.35],
+  row: 0, hint: 0.45,
   focus: [0, 1.45, 0],
   dist: 1.4,
   build() {

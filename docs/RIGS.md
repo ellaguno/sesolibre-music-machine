@@ -19,7 +19,11 @@ El programa se encarga del tiempo.
    | `marimba.glb` | Marimba de levas | marimba, xilófono, vibráfono, glockenspiel |
    | `bajo.glb` | Bajo de riel | contrabajo |
    | `bateria.glb` | Batería de pistones | batería (canal 10) |
-   | `cuerdas.glb` | Telar de arcos | violines, violas, chelos |
+   | `piano.glb` | Teclado de martinetes | piano (88 teclas) |
+| `violin.glb` | Violín autómata | violín solista |
+| `chelo.glb` | Chelo autómata | chelos |
+| `guitarra.glb` | Guitarra de atril | guitarra |
+| `cuerdas.glb` | Telar de arcos | violines y violas (sección) |
    | `metales.glb` | Fanfarria neumática | trompeta, corno, trombón, tuba |
    | `maderas.glb` | Calíope de maderas | flautín, flauta, oboe, clarinete, fagot |
    | `pajaro.glb` | Pájaro autómata | cantos de aves |
@@ -100,7 +104,7 @@ Todas las propiedades llevan el prefijo `smm_` (`smm_reposo`, `smm_carga`…).
 
 | Propiedad | Significado |
 |---|---|
-| `smm_maquina` | Identificador (`marimba`, `bajo`, `bateria`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
+| `smm_maquina` | Identificador (`marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
 | `smm_acepta` | Solo informativo: qué instrumentos le asigna el programa. |
 
 ## Hacer una pieza nueva
@@ -118,14 +122,20 @@ smm_carga    = -25
 smm_contacto = 8
 ```
 
+## Ubicación en el escenario
+
+No hay posiciones fijas: cada obra acomoda solo las máquinas que usa, en filas (`row`: 0 al frente,
+1 en medio, 2 al fondo), de izquierda a derecha según su preferencia (`hint`, de −1 a 1) y separadas
+según su ancho real. Un modelo más grande o más chico se acomoda solo.
+
 ## Una máquina completamente nueva
 
 Los rigs base sirven de plantilla. Para un instrumento que todavía no tiene máquina
-(por ejemplo, arpa o piano), hacen falta dos cosas:
+(por ejemplo, arpa o timbales), hacen falta dos cosas:
 
 - **El modelo:** cualquier modelo con piezas `smm_*`. Puedes partir de una copia de un rig parecido.
 - **Una entrada en `src/machines/`** (unas líneas: id, nombre, qué instrumentos acepta y su lugar
-  en el escenario). Si solo existe el `.glb`, la entrada puede tener un `build` vacío.
+  en el escenario: `row` y `hint`). Si solo existe el `.glb`, la entrada puede tener un `build` vacío.
   Esta parte la hace programación.
 
 ## Comprobación

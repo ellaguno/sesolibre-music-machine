@@ -8,9 +8,9 @@ import { rig } from '../rig/channels.js';
 export const cuerdas = {
   id: 'cuerdas',
   name: 'Telar de arcos',
-  accepts: ['violines', 'violas', 'chelos', 'violin'],
+  accepts: ['violines', 'violas'],
   canonical: [43, 90],
-  place: [-2.7, -1.3, 0.45],
+  row: 2, hint: -0.7,
   focus: [0, 1.0, 0],
   dist: 3.3,
   build(notes) {

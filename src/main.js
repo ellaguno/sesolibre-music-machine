@@ -32,7 +32,7 @@ controls.maxDistance = 25;
 const stage = createStage(scene, renderer);
 const bank = new Bank();
 const player = new RealtimePlayer(bank);
-const COLORS = { marimba: '#e0a64b', bajo: '#6fb3d9', bateria: '#d9685f', cuerdas: '#c9a0e8', metales: '#f2c94c', maderas: '#7ed3a8', pajaro: '#f08fb3' };
+const COLORS = { marimba: '#e0a64b', bajo: '#6fb3d9', bateria: '#d9685f', cuerdas: '#c9a0e8', metales: '#f2c94c', maderas: '#7ed3a8', pajaro: '#f08fb3', piano: '#e8e2d0', violin: '#d98a4e', chelo: '#a8583a', guitarra: '#c7b28a' };
 const colorOf = (name) => { const m = state.perf?.instruments.find((i) => i.name === name); return m ? COLORS[m.kind] : 'transparent'; };
 let overrides = new Map();
 
@@ -213,6 +213,13 @@ function frame() {
 
 // Arranque con la obra demo
 resize();
-Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => fetch('/demo/engranajes.mid')).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), 'Engranajes.mid'));
+const DEMOS = { engranajes: 'Engranajes', fragua: 'La fragua' };
+function loadDemo(id) {
+  document.querySelectorAll('#demoSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === id));
+  return fetch(`/demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
+}
+$('demoSeg').onclick = (e) => { const v = e.target.dataset?.v; if (v && !state.busy) loadDemo(v); };
+const firstDemo = new URLSearchParams(location.search).get('demo');
+Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
-window.__smm = { state, player, scene, camera, controls };
+window.__smm = { state, player, scene, camera, controls, renderer };

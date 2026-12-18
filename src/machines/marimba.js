@@ -12,7 +12,7 @@ export const marimba = {
   name: 'Marimba de levas',
   accepts: ['marimba', 'xilofono', 'vibrafono', 'glockenspiel'],
   canonical: [48, 96],
-  place: [0, 0.6, 0],
+  row: 0, hint: 0,
   focus: [0, 0.95, 0],
   build(notes) {
     const M = materials();

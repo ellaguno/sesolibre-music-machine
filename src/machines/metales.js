@@ -22,7 +22,7 @@ export const metales = {
   name: 'Fanfarria neumática',
   accepts: ['trompeta', 'corno', 'trombon', 'tuba'],
   canonical: [41, 76],
-  place: [2.8, -1.6, -0.45],
+  row: 2, hint: 0.7,
   focus: [0, 1.0, 0],
   dist: 3.0,
   build(notes) {

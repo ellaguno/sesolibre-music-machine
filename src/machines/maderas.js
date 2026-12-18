@@ -23,7 +23,7 @@ export const maderas = {
     for (const [inst, , , [a, b]] of RANKS) for (let n = a; n <= b; n++) out.push({ note: n, inst });
     return out;
   },
-  place: [0, -2.2, 0],
+  row: 2, hint: 0,
   focus: [0, 1.0, 0],
   dist: 3.0,
   build(notes) {

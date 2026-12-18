@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MACHINES, machineFor, buildGroup, drumVoice } from '../machines/index.js';
+import { MACHINES, machineFor, buildGroup, drumVoice, layoutMachines } from '../machines/index.js';
 import { windup } from '../machines/pistondrums.js';
 import { RigMachine } from '../rig/animator.js';
 import { resolvePart, splitInstrument, chooseArt, panOf, sendOf, GM_DRUMS } from '../audio/gm.js';
@@ -63,13 +63,14 @@ export function buildPerformance(score, bank, overrides) {
   root.name = 'Maquinas';
   const instruments = [];
   const machines = new Map();
+  const built = [];
   for (const def of MACHINES) {
     const notes = byMachine.get(def.id);
     if (!notes?.length) continue;
-    const group = buildGroup(def, notes, overrides);
-    const [x, z, ry] = def.place;
-    group.position.set(x, 0, z);
-    group.rotation.y = ry;
+    built.push({ def, notes, group: buildGroup(def, notes, overrides) });
+  }
+  layoutMachines(built);
+  for (const { def, notes, group } of built) {
     root.add(group);
     const m = new RigMachine(group, notes, def);
     m.fromArtist = !!overrides?.get(def.id);
@@ -107,7 +108,7 @@ export function buildPerformance(score, bank, overrides) {
     }
     if (r.pick) { push(r, r.pick, pan, bank.instrument(r.inst)?.family); continue; }
     // Sin banco: respaldo sintético para marimba y bajo
-    if (r.inst === 'contrabajo') events.push({ t: r.n.t, key: `bass:${r.n.note}`, vel: r.n.vel, pan });
+    if (r.inst === 'contrabajo' || r.inst === 'guitarra') events.push({ t: r.n.t, key: `bass:${r.n.note}`, vel: r.n.vel * (r.inst === 'guitarra' ? 0.7 : 1), pan });
     else if (r.machine === 'marimba') events.push({ t: r.n.t, key: `mar:${r.n.note}`, vel: r.n.vel, pan });
   }
 

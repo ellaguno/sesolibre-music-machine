@@ -75,6 +75,12 @@ export function materials() {
     feather: new THREE.MeshPhysicalMaterial({ name: 'Plumaje', color: 0xb98a3c, metalness: 0.85, roughness: 0.35, iridescence: 0.4 }),
     glass: new THREE.MeshPhysicalMaterial({ name: 'Vidrio', color: 0xffffff, roughness: 0.05, transmission: 0.9, thickness: 0.01 }),
     enamel: new THREE.MeshPhysicalMaterial({ name: 'Esmalte', color: 0xf2efe6, roughness: 0.25, clearcoat: 1 }),
+    varnish: new THREE.MeshPhysicalMaterial({ name: 'Barniz', color: 0x8c3b12, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.15, sheen: 0.4, sheenColor: 0xd27a2c }),
+    varnishDark: new THREE.MeshPhysicalMaterial({ name: 'BarnizOscuro', color: 0x5a220c, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.15, sheen: 0.4, sheenColor: 0xb0562a }),
+    spruce: new THREE.MeshPhysicalMaterial({ name: 'Abeto', map: woodTexture([222, 186, 128], 3), roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
+    ivory: new THREE.MeshPhysicalMaterial({ name: 'Marfil', color: 0xf4efe2, roughness: 0.22, clearcoat: 0.6 }),
+    keyBlack: new THREE.MeshPhysicalMaterial({ name: 'TeclaNegra', color: 0x0d0d0f, roughness: 0.25, clearcoat: 0.8 }),
+    castIron: new THREE.MeshPhysicalMaterial({ name: 'Arpa', color: 0xb8923e, metalness: 0.85, roughness: 0.42 }),
   };
   cache.brassOpen = twoSided(cache.brass);
   return cache;

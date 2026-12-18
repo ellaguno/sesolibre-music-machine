@@ -84,12 +84,18 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 | Fanfarria neumática | Campanas de latón en gradas, válvula por nota, fuelle de cuero y manómetro que siguen el aire usado | Trompeta, corno, trombón, tuba |
 | Calíope de maderas | Un registro de tubos por instrumento, tapas con bisagra que se abren al sonar, fuelle central | Flautín, flauta, oboe, clarinete, fagot |
 | Pájaro autómata | Ave de latón en jaula: abre el pico durante cada llamada, gira la cabeza, sacude la cola; llave de cuerda | Cantos reales de aves (xeno-canto) |
+| Teclado de martinetes | Piano de cola sin caja: la tecla baja, el martillo de fieltro sube a la cuerda y el apagador se levanta mientras suena | Piano Salamander |
+| Violín autómata | Dedos de latón en rieles sobre cada cuerda; arco en un yugo que gira para cambiar de cuerda, se apoya y frota; púas para el pizzicato | Violín solista (sus, stac, trem, pizz) |
+| Chelo autómata | La misma mecánica, a tamaño de chelo, con pica al suelo | Chelos |
+| Guitarra de atril | Guitarra inclinada hacia el público: dedos que pisan los trastes y una púa por cuerda sobre la boca | Síntesis de cuerda pulsada (pendiente: muestras de guitarra) |
 
 ### Rigs para artistas
 
 Cada máquina se puede rehacer en Blender sin programar: **Rigs base para artistas** escribe `rigs/<máquina>.glb`, se edita con el panel de `blender/rig_kit.py` y se exporta a `public/maquinas/<máquina>.glb`, que el visor usa en lugar del modelo procedural. Guía completa: [docs/RIGS.md](docs/RIGS.md).
 
-`npm run demo` regenera la obra demo original *Engranajes* en su versión orquestal (`tools/make-demo.js`).
+`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). En el visor se eligen en **Obra demo**, o con `?demo=fragua` en la dirección.
+
+Las máquinas se acomodan solas en filas según las que use cada obra (`layoutMachines` en `src/machines/index.js`).
 
 ### Tiempos medidos (Quadro P1000, 1080p)
 
@@ -104,6 +110,6 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 - Escenario: HDRI y ciclorama con imagen proyectada también en el render de Blender.
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
-- Máquinas para piano, arpa y percusión orquestal (timbales, campanas).
+- Muestras de guitarra y máquinas para arpa y percusión orquestal (timbales, campanas).
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.

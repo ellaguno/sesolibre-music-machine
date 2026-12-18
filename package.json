@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "demo": "node tools/make-demo.js"
+    "demo": "node tools/make-demo.js && node tools/make-demo-fragua.js"
   },
   "dependencies": {
     "three": "^0.187.0"

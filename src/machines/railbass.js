@@ -9,7 +9,7 @@ export const railbass = {
   name: 'Bajo de riel',
   accepts: ['contrabajo'],
   canonical: [28, 39],
-  place: [-3.6, 1.2, 0.75],
+  row: 0, hint: -0.9,
   focus: [0, 0.9, 0.1],
   build(notes) {
     const M = materials();

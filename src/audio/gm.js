@@ -16,7 +16,8 @@ export function fromProgram(p) {
   if (p === 12 || p === 114) return { inst: 'marimba' };
   if (p === 13) return { inst: 'xilofono' };
   if (p === 14) return { inst: 'campanas' };
-  if (p === 15 || (p >= 24 && p <= 31) || p === 46 || p === 104 || p === 105 || p === 106 || p === 107) return { inst: 'arpa' };
+  if (p >= 24 && p <= 31) return { inst: 'guitarra' };
+  if (p === 15 || p === 46 || p === 104 || p === 105 || p === 106 || p === 107) return { inst: 'arpa' };
   if (p >= 32 && p <= 39) return { inst: 'contrabajo', art: 'pizz' };
   if (p === 40) return { inst: 'violin' };
   if (p === 41) return { inst: 'violas' };
@@ -54,8 +55,9 @@ const NAMES = [
   [/p[aá]jaro|bird|\bave/i, 'ave_blackbird'],
   [/flaut[ií]n|piccolo/i, 'flautin'], [/flaut|flute/i, 'flauta'], [/oboe/i, 'oboe'], [/clarinet/i, 'clarinete'], [/fagot|bassoon/i, 'fagot'],
   [/trompet|trumpet/i, 'trompeta'], [/corno|horn|trompa/i, 'corno'], [/tromb/i, 'trombon'], [/tuba/i, 'tuba'],
-  [/contrabaj|double ?bass|contrabass|\bbajo\b|\bbass\b/i, 'contrabajo'], [/chelo|cello/i, 'chelos'], [/viola/i, 'violas'], [/viol[ií]n/i, 'violines'],
-  [/arpa|harp/i, 'arpa'], [/piano/i, 'piano'], [/marimba/i, 'marimba'], [/xil[oó]f|xylo/i, 'xilofono'], [/glock|celest/i, 'glockenspiel'],
+  [/contrabaj|double ?bass|contrabass|\bbajo\b|\bbass\b/i, 'contrabajo'], [/chelo|cello/i, 'chelos'], [/viola/i, 'violas'], [/viol[ií]nes|violins/i, 'violines'], [/viol[ií]n/i, 'violin'],
+  [/guitarr?a|guitar/i, 'guitarra'],
+  [/arpa|harp/i, 'arpa'], [/piano|teclado|keyboard/i, 'piano'], [/marimba/i, 'marimba'], [/xil[oó]f|xylo/i, 'xilofono'], [/glock|celest/i, 'glockenspiel'],
   [/vibr[aá]f|vibes|vibraphone/i, 'vibrafono'], [/campana|bells/i, 'campanas'],
 ];
 
@@ -88,7 +90,7 @@ export function chooseArt(bank, inst, preferred, dur, beat) {
 const PAN = {
   violines: -0.55, violin: -0.35, violas: -0.15, chelos: 0.3, contrabajo: 0.5, arpa: -0.65,
   flauta: -0.1, flautin: -0.1, oboe: 0.08, clarinete: -0.18, fagot: 0.15,
-  trompeta: 0.25, corno: -0.3, trombon: 0.4, tuba: 0.5, piano: 0, campanas: 0.2, glockenspiel: -0.25, vibrafono: 0.1, xilofono: -0.2,
+  trompeta: 0.25, corno: -0.3, trombon: 0.4, tuba: 0.5, piano: 0, guitarra: 0.2, campanas: 0.2, glockenspiel: -0.25, vibrafono: 0.1, xilofono: -0.2,
 };
 export const panOf = (inst) => PAN[inst] ?? (inst.startsWith('ave_') ? -0.6 : 0);
 

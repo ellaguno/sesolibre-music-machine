@@ -48,7 +48,7 @@ export const pistondrums = {
   id: 'bateria',
   name: 'Batería de pistones',
   accepts: ['bateria'],
-  place: [3.4, 0.9, -0.6],
+  row: 1, hint: 0.8,
   focus: [0.1, 0.8, 0],
   build(notes) {
     const M = materials();
