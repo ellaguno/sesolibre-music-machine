@@ -7,6 +7,8 @@ import { Bank } from './audio/bank.js';
 import { createStage } from './scene/stage.js';
 import { createCineCam } from './scene/cinecam.js';
 import { exportForBlender } from './export/blender.js';
+import { loadOverrides } from './machines/index.js';
+import { exportRigs } from './export/rigs.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -19,7 +21,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
-camera.position.set(-4.5, 2.6, 7.5);
+camera.position.set(-6, 3.4, 9.8);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0.8, 0);
 controls.enableDamping = true;
@@ -30,7 +32,9 @@ controls.maxDistance = 25;
 const stage = createStage(scene, renderer);
 const bank = new Bank();
 const player = new RealtimePlayer(bank);
-const COLORS = { marimba: '#e0a64b', bass: '#6fb3d9', drums: '#d9685f' };
+const COLORS = { marimba: '#e0a64b', bajo: '#6fb3d9', bateria: '#d9685f', cuerdas: '#c9a0e8', metales: '#f2c94c', maderas: '#7ed3a8', pajaro: '#f08fb3' };
+const colorOf = (name) => { const m = state.perf?.instruments.find((i) => i.name === name); return m ? COLORS[m.kind] : 'transparent'; };
+let overrides = new Map();
 
 const state = { perf: null, cine: null, t: 0, camMode: 'cine', project: 'engranajes', busy: false };
 
@@ -53,7 +57,7 @@ async function load(bytes, name) {
   if (state.perf) scene.remove(state.perf.root);
   const score = midiToScore(parseMidi(bytes));
   if (!score.notes.length) throw new Error('El MIDI no tiene notas');
-  const perf = buildPerformance(score, bank);
+  const perf = buildPerformance(score, bank, overrides);
   scene.add(perf.root);
   state.perf = perf;
   state.cine = createCineCam(perf);
@@ -66,7 +70,8 @@ async function load(bytes, name) {
   status(bank.ok ? '' : 'Sin banco de muestras: sonido sintético (python3 tools/build_bank.py)');
   $('piece').textContent = name.replace(/\.(mid|midi)$/i, '');
   $('meta').textContent = `${score.notes.length} notas · ${Math.round(score.bpm)} bpm · ${fmt(perf.duration)}`;
-  $('insts').innerHTML = perf.parts.map((p) => `<li><i style="background:${p.machine ? COLORS[{ drums: 'drums', bass: 'bass', marimba: 'marimba' }[p.machine]] : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.what}${p.machine ? '' : ' <em>(solo sonido)</em>'}</li>`).join('');
+  $('insts').innerHTML = perf.parts.map((p) => `<li><i style="background:${p.machines.length ? colorOf(p.machines[0]) : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.what} <em>→ ${p.machines.length ? p.machines.join(', ') : 'solo sonido'}</em></li>`).join('')
+    + perf.instruments.filter((m) => m.fromArtist).map((m) => `<li class="art">✎ ${m.name}: modelo del artista</li>`).join('');
   perf.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   drawRoll();
 }
@@ -181,6 +186,14 @@ $('export').onclick = async () => {
   } finally { state.busy = false; }
 };
 
+$('rigs').onclick = async () => {
+  if (state.busy) return;
+  state.busy = true;
+  try { const f = await exportRigs(status); status(`Listo: ${f.length} rigs → rigs/`); }
+  catch (err) { console.error(err); status(`Error: ${err.message}`); }
+  finally { state.busy = false; }
+};
+
 function frame() {
   requestAnimationFrame(frame);
   const perf = state.perf;
@@ -200,6 +213,6 @@ function frame() {
 
 // Arranque con la obra demo
 resize();
-bank.load().then(() => fetch('/demo/engranajes.mid')).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), 'Engranajes.mid'));
+Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => fetch('/demo/engranajes.mid')).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), 'Engranajes.mid'));
 frame();
 window.__smm = { state, player, scene, camera, controls };

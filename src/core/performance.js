@@ -1,10 +1,8 @@
 import * as THREE from 'three';
-import { CamMarimba } from '../instruments/marimba.js';
-import { RailBass } from '../instruments/railbass.js';
-import { PistonDrums, drumVoice } from '../instruments/pistondrums.js';
+import { MACHINES, machineFor, buildGroup, drumVoice } from '../machines/index.js';
+import { windup } from '../machines/pistondrums.js';
+import { RigMachine } from '../rig/animator.js';
 import { resolvePart, splitInstrument, chooseArt, panOf, sendOf, GM_DRUMS } from '../audio/gm.js';
-
-const MALLETS = new Set(['marimba', 'xilofono', 'vibrafono', 'glockenspiel']);
 
 // Agrupa las notas en partes (pista + canal) y decide el instrumento de cada una.
 function buildParts(score) {
@@ -18,7 +16,7 @@ function buildParts(score) {
   }
   const parts = [...map.values()];
   for (const p of parts) p.res = resolvePart(p);
-  // Sin programa ni nombre reconocible: la pista más grave es el bajo, el resto marimba (comportamiento original).
+  // Sin programa ni nombre reconocible: la pista más grave es el bajo, el resto marimba.
   const unknown = parts.filter((p) => !p.drums && !p.res);
   if (unknown.length) {
     const mean = (p) => p.notes.reduce((s, n) => s + n.note, 0) / p.notes.length;
@@ -28,110 +26,123 @@ function buildParts(score) {
   return parts;
 }
 
-const label = (bank, id) => bank.instrument(id)?.name || id;
-
-export function buildPerformance(score, bank) {
+export function buildPerformance(score, bank, overrides) {
   bank.resetRoundRobin();
   const parts = buildParts(score);
   const beat = score.beat;
 
-  // --- Máquinas ---
-  const drumNotes = parts.filter((p) => p.drums).flatMap((p) => p.notes);
-  const bassPart = parts.find((p) => p.res?.inst === 'contrabajo');
-  const malletNotes = parts.filter((p) => MALLETS.has(p.res?.inst)).flatMap((p) => p.notes);
-
-  const instruments = [];
-  const root = new THREE.Group();
-  root.name = 'Maquinas';
-  const place = (inst, x, z, ry) => {
-    inst.group.position.set(x, 0, z);
-    inst.group.rotation.y = ry;
-    root.add(inst.group);
-    instruments.push(inst);
-    return inst;
-  };
-  const marimba = malletNotes.length ? place(new CamMarimba(malletNotes), 0, 0.5, 0) : null;
-  const bass = bassPart ? place(new RailBass(bassPart.notes), -2.5, -0.3, 0.5) : null;
-  const drums = drumNotes.length ? place(new PistonDrums(drumNotes), 2.6, -0.4, -0.5) : null;
-
-  // --- Eventos de audio ---
-  const events = [];
-  const sampled = (n, inst, art, pan, family, extra = {}) => {
-    const pick = bank.pick(inst, art, n.note, n.vel);
-    if (!pick) return false;
-    events.push({ t: n.t, dur: n.dur, vel: n.vel, pan, ...pick, send: sendOf(family), ...extra });
-    return true;
-  };
-
+  // 1) Cada nota: instrumento, articulación y muestra (una sola vez, para que el round robin sea estable).
+  const recs = [];
   for (const p of parts) {
-    if (p.drums) continue;
     for (const n of p.notes) {
+      if (p.drums) { recs.push({ n, part: p, inst: 'bateria', voice: drumVoice(n.note) }); continue; }
       const r = p.res;
+      if (r.perc) { recs.push({ n, part: p, inst: 'percusion', art: r.perc }); continue; }
       const inst = r.group ? splitInstrument(r.group, n.note) : r.inst;
-      let pan = panOf(inst);
-      // Lo que toca una máquina suena desde donde está la máquina.
-      if (marimba && MALLETS.has(inst)) pan = marimba.panOf(n.note);
-      if (bass && p === bassPart) pan = bass.panOf(n.note);
-      const family = bank.instrument(inst)?.family;
-      if (r.perc) { sampled(n, 'percusion', r.perc, pan, 'percusion'); continue; }
-      const art = chooseArt(bank, inst, r.art, n.dur, beat);
-      if (bank.ok && sampled(n, inst, art, pan, family)) continue;
-      // Respaldo sintético (sin banco)
-      if (inst === 'contrabajo') events.push({ t: n.t, key: `bass:${bass ? bass.pitches[bass.stringOf(n.note)] : n.note}`, vel: n.vel, pan });
-      else events.push({ t: n.t, key: `mar:${marimba ? marimba.fold(n.note) : n.note}`, vel: n.vel, pan });
+      const art = bank.ok ? chooseArt(bank, inst, r.art, n.dur, beat) : r.art;
+      recs.push({ n, part: p, inst, art });
     }
   }
+  recs.sort((a, b) => a.n.t - b.n.t || a.n.note - b.n.note);
+  for (const r of recs) {
+    if (r.inst === 'bateria') continue;
+    r.pick = bank.pick(r.inst, r.art, r.n.note, r.n.vel);
+    if (r.pick && r.inst.startsWith('ave_')) r.soundDur = Math.min(2.5, r.pick.length / r.pick.rate);
+  }
 
-  if (drums) {
-    for (const n of drums.notes) {
-      const pan = drums.panOf(n.note);
-      const v = n.voice;
-      // Bombo: golpe sintético con cuerpo de bombo de concierto; hi-hat sintético; lo demás, muestras reales.
+  // 2) Máquinas: cada una recibe las notas de los instrumentos que acepta.
+  const byMachine = new Map();
+  for (const r of recs) {
+    const def = machineFor(r.inst);
+    if (!def) continue;
+    r.machine = def.id;
+    if (!byMachine.has(def.id)) byMachine.set(def.id, []);
+    byMachine.get(def.id).push({ t: r.n.t, dur: r.n.dur, vel: r.n.vel, note: r.n.note, inst: r.inst, art: r.art, voice: r.voice, soundDur: r.soundDur });
+  }
+  const root = new THREE.Group();
+  root.name = 'Maquinas';
+  const instruments = [];
+  const machines = new Map();
+  for (const def of MACHINES) {
+    const notes = byMachine.get(def.id);
+    if (!notes?.length) continue;
+    const group = buildGroup(def, notes, overrides);
+    const [x, z, ry] = def.place;
+    group.position.set(x, 0, z);
+    group.rotation.y = ry;
+    root.add(group);
+    const m = new RigMachine(group, notes, def);
+    m.fromArtist = !!overrides?.get(def.id);
+    instruments.push(m);
+    machines.set(def.id, m);
+  }
+  root.updateMatrixWorld(true);
+  for (const m of instruments) {
+    m.focus = m.group.localToWorld(m.focusLocal.clone());
+    m.dist = m.def.dist ?? 2.4;
+  }
+
+  // 3) Eventos de audio, con el panorama de la máquina que toca cada nota.
+  const events = [];
+  const push = (r, pick, pan, family, extra = {}) => events.push({ t: r.n.t, dur: r.n.dur, vel: r.n.vel, pan, ...pick, send: sendOf(family), ...extra });
+  for (const r of recs) {
+    const m = r.machine ? machines.get(r.machine) : null;
+    const pan = m ? m.panOf(r.n.note) : panOf(r.inst);
+    if (r.inst === 'bateria') {
+      const v = r.voice, n = r.n;
       if (v === 'kick') {
         events.push({ t: n.t, key: 'drum:kick', vel: n.vel, pan });
-        if (bank.ok) sampled({ ...n, vel: n.vel * 0.6 }, 'percusion', 'bombo_orq', pan, 'percusion', { gainMul: 0.45 });
+        const pk = bank.pick('percusion', 'bombo_orq', 60, n.vel * 0.6);
+        if (pk) push(r, pk, pan, 'percusion', { gainMul: 0.45 });
       } else if (v === 'hatC' || v === 'hatO') {
         events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
       } else {
         const piece = GM_DRUMS[n.note];
-        if (!(bank.ok && piece && sampled(n, 'percusion', piece, pan, 'percusion'))) events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
+        const pk = piece && bank.pick('percusion', piece, 60, n.vel);
+        if (pk) push(r, pk, pan, 'percusion');
+        else events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
       }
-      if (v !== 'hatC' && v !== 'hatO') events.push({ t: drums.windupTime(n), key: 'mech:hiss', vel: 0.25 + 0.25 * n.vel, pan });
+      if (v !== 'hatC' && v !== 'hatO') events.push({ t: n.t - windup(v), key: 'mech:hiss', vel: 0.25 + 0.25 * n.vel, pan });
+      continue;
     }
+    if (r.pick) { push(r, r.pick, pan, bank.instrument(r.inst)?.family); continue; }
+    // Sin banco: respaldo sintético para marimba y bajo
+    if (r.inst === 'contrabajo') events.push({ t: r.n.t, key: `bass:${r.n.note}`, vel: r.n.vel, pan });
+    else if (r.machine === 'marimba') events.push({ t: r.n.t, key: `mar:${r.n.note}`, vel: r.n.vel, pan });
   }
 
-  // Crujidos del carro del bajo en los saltos largos (textura de maquinaria).
-  if (bass && bank.has('mecanica', 'crujido')) {
-    const ns = bass.sortedNotes;
-    for (let i = 1; i < ns.length; i++) {
-      const jump = Math.abs(ns[i].string - ns[i - 1].string);
-      if (jump >= 3) sampled({ t: ns[i - 1].t + 0.08, note: 60, vel: 0.35 + 0.05 * jump, dur: 0.5 }, 'mecanica', 'crujido', bass.panOf(ns[i].note), 'mecanica', { gainMul: 0.4 });
+  // Crujidos de madera cuando un carro hace un recorrido largo.
+  if (bank.has('mecanica', 'crujido')) {
+    for (const m of instruments) {
+      for (const a of m.acts) {
+        if (a.p.accion !== 'carro') continue;
+        for (let i = 1; i < a.hits.length; i++) {
+          const d = Math.abs((a.p.objetivos.get(a.hits[i].note) ?? 0) - (a.p.objetivos.get(a.hits[i - 1].note) ?? 0));
+          if (d < 0.25) continue;
+          const pk = bank.pick('mecanica', 'crujido', 60, Math.min(0.9, 0.35 + d * 0.5));
+          if (pk) events.push({ t: a.hits[i - 1].t + 0.08, dur: 0.5, vel: 0.5, pan: m.panOf(a.hits[i].note), ...pk, send: sendOf('mecanica'), gainMul: 0.4 });
+        }
+      }
     }
   }
   events.sort((a, b) => a.t - b.t);
-
-  const duration = score.duration + 3;
-  root.updateMatrixWorld(true);
-  for (const inst of instruments) inst.focus = inst.group.localToWorld(inst.focusLocal.clone());
 
   // Resumen de partes para la interfaz
   const summary = parts.map((p) => {
     const r = p.res;
     let what;
-    if (p.drums) what = 'Batería de pistones';
+    if (p.drums) what = 'Batería';
     else if (r.group) what = r.group === 'cuerdas' ? 'Cuerdas (violines, violas, chelos, contrabajo)' : 'Metales (trompeta, corno, trombón, tuba)';
-    else if (r.perc) what = label(bank, 'percusion');
-    else what = label(bank, r.inst);
-    const machine = p.drums ? 'drums' : p === bassPart ? 'bass' : MALLETS.has(r.inst) ? 'marimba' : null;
-    return { name: p.name || `Pista ${p.key}`, what, notes: p.notes.length, machine };
+    else if (r.perc) what = bank.instrument('percusion')?.arts[r.perc]?.name || r.perc;
+    else what = bank.instrument(r.inst)?.name || r.inst;
+    const ms = [...new Set(recs.filter((x) => x.part === p && x.machine).map((x) => machines.get(x.machine)?.def.name))].filter(Boolean);
+    return { name: p.name || `Pista ${p.key}`, what, notes: p.notes.length, machines: ms };
   });
 
   return {
-    score, instruments, root, events, duration, parts: summary,
+    score, instruments, root, events, duration: score.duration + 3, parts: summary,
     files: [...new Set(events.filter((e) => e.file).map((e) => e.file))],
     update(t) { for (const i of instruments) i.update(t); },
     animated() { return instruments.flatMap((i) => i.animated); },
   };
 }
-
-export { drumVoice };

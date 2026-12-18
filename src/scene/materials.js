@@ -68,8 +68,23 @@ export function materials() {
     cymbal: new THREE.MeshPhysicalMaterial({ name: 'Bronce', color: 0xc9a14a, metalness: 1, roughness: 0.22, roughnessMap: brushed }),
     string: new THREE.MeshPhysicalMaterial({ name: 'Cuerda', color: 0xd8c08a, metalness: 1, roughness: 0.25 }),
     floor: new THREE.MeshPhysicalMaterial({ name: 'Piso', color: 0x0b0c0e, roughness: 0.55, metalness: 0.0, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.12 }),
+    ebony: new THREE.MeshPhysicalMaterial({ name: 'Ebano', color: 0x15110f, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
+    silver: new THREE.MeshPhysicalMaterial({ name: 'Plata', color: 0xdfe3e8, metalness: 1, roughness: 0.18 }),
+    hair: new THREE.MeshStandardMaterial({ name: 'Crin', color: 0xf3ecd8, roughness: 0.9 }),
+    leather: new THREE.MeshStandardMaterial({ name: 'Cuero', color: 0x5a3622, roughness: 0.75 }),
+    feather: new THREE.MeshPhysicalMaterial({ name: 'Plumaje', color: 0xb98a3c, metalness: 0.85, roughness: 0.35, iridescence: 0.4 }),
+    glass: new THREE.MeshPhysicalMaterial({ name: 'Vidrio', color: 0xffffff, roughness: 0.05, transmission: 0.9, thickness: 0.01 }),
+    enamel: new THREE.MeshPhysicalMaterial({ name: 'Esmalte', color: 0xf2efe6, roughness: 0.25, clearcoat: 1 }),
   };
+  cache.brassOpen = twoSided(cache.brass);
   return cache;
+}
+
+// Variante de doble cara (para tubos abiertos, campanas, platillos), sin tocar el material original.
+const sided = new Map();
+export function twoSided(mat) {
+  if (!sided.has(mat)) { const m = mat.clone(); m.side = THREE.DoubleSide; m.name = mat.name + '2C'; sided.set(mat, m); }
+  return sided.get(mat);
 }
 
 // Ayudas de geometría.

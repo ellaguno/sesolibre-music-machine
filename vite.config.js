@@ -15,7 +15,8 @@ function exportEndpoint() {
         const chunks = [];
         req.on('data', (c) => chunks.push(c));
         req.on('end', () => {
-          const dir = resolve('export', project);
+          // "rigs" va al repositorio (rigs/), lo demás a export/<proyecto>/
+          const dir = project === 'rigs' ? resolve('rigs') : resolve('export', project);
           mkdirSync(dir, { recursive: true });
           const path = join(dir, file);
           writeFileSync(path, Buffer.concat(chunks));

@@ -34,8 +34,9 @@ Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A
 
 ```
 MIDI → src/core/midi.js (notas en segundos, con cambios de tempo)
-     → src/core/performance.js (asigna pistas a máquinas: canal 10 → batería, la pista más grave → bajo, el resto → marimba)
-     → src/instruments/*  (cada máquina: geometría + update(t) como función pura del tiempo)
+     → src/core/performance.js (instrumento de cada pista → la máquina que lo acepta, src/machines/index.js)
+     → src/machines/*     (cada máquina construye su modelo y marca sus piezas con propiedades smm_*)
+     → src/rig/*          (animador genérico: cada acción —golpe, sostener, arco, carro…— es función pura de t)
      → src/audio/*        (banco de muestras + síntesis: el mismo sonido en vivo y en el WAV exportado)
      → src/export/blender.js (hornea la animación a 30 fps en el GLB, con la cámara de cine)
      → blender/render.py
@@ -70,15 +71,23 @@ Cómo se elige qué suena:
 - **Mezcla:** panorama de orquesta vista desde el público y reverberación de sala, con más envío para cuerdas y aves.
 - **Aves:** cada canto se recortó en llamadas sueltas que se disparan como notas, afinadas como máximo ±4 semitonos. Program 123 de GM o una pista llamada "Mirlo", "Pájaro", etc.
 
-Las partes sin máquina todavía suenan (aparecen como "solo sonido" en el visor).
+Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina (piano, arpa, percusión orquestal suelta) aparecen como "solo sonido".
 
-### Máquinas actuales
+### Máquinas
 
 | Máquina | Mecánica | Sonido |
 |---|---|---|
 | Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Marimba, xilófono, vibráfono o glockenspiel reales |
 | Bajo de riel | Carro con banda y poleas que viaja a la cuerda, se inclina por inercia y pulsa | Contrabajo pizzicato real y crujidos en los saltos largos |
 | Batería de pistones | Pistones neumáticos (bombo, caja, toms), brazos para hihat y platillo | Caja, toms, platillo y pandero reales; bombo y hi-hat sintéticos; siseo neumático antes de cada golpe |
+| Telar de arcos | Una cuerda por nota en un arpa acostada; arco mecánico que se apoya y frota (trémolo = vaivén rápido), dedo de latón para el pizzicato | Violines, violas y chelos (sus, stac, trem, pizz) |
+| Fanfarria neumática | Campanas de latón en gradas, válvula por nota, fuelle de cuero y manómetro que siguen el aire usado | Trompeta, corno, trombón, tuba |
+| Calíope de maderas | Un registro de tubos por instrumento, tapas con bisagra que se abren al sonar, fuelle central | Flautín, flauta, oboe, clarinete, fagot |
+| Pájaro autómata | Ave de latón en jaula: abre el pico durante cada llamada, gira la cabeza, sacude la cola; llave de cuerda | Cantos reales de aves (xeno-canto) |
+
+### Rigs para artistas
+
+Cada máquina se puede rehacer en Blender sin programar: **Rigs base para artistas** escribe `rigs/<máquina>.glb`, se edita con el panel de `blender/rig_kit.py` y se exporta a `public/maquinas/<máquina>.glb`, que el visor usa en lugar del modelo procedural. Guía completa: [docs/RIGS.md](docs/RIGS.md).
 
 `npm run demo` regenera la obra demo original *Engranajes* en su versión orquestal (`tools/make-demo.js`).
 
@@ -94,7 +103,7 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 ## Próximos pasos
 
 - Escenario: HDRI y ciclorama con imagen proyectada también en el render de Blender.
-- Modelos de alta calidad hechos en Blender que reemplacen la geometría procedural (el visor los cargaría en glTF).
-- Máquinas para cuerdas, metales, maderas y un pájaro autómata.
+- Modelos de alta calidad hechos por artistas sobre los rigs base.
+- Máquinas para piano, arpa y percusión orquestal (timbales, campanas).
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.

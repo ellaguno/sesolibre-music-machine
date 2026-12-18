@@ -5,3 +5,5 @@ renders/
 *.blend1
 samples/
 public/banco/
+rigs/*.glb
+__pycache__/
