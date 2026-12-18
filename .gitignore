@@ -7,3 +7,5 @@ samples/
 public/banco/
 rigs/*.glb
 __pycache__/
+dist-web/
+web/

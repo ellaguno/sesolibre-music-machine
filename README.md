@@ -48,6 +48,25 @@ blender -b -P blender/render.py -- --dir export/Engranajes --engine cycles --sav
 
 Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A-B`, `--hdri archivo.hdr`, `--out carpeta`, `--no-video`.
 
+
+## Instalar en un hosting (cPanel, Apache)
+
+El visor es una página estática, así que funciona en un hosting compartido como HostGator. Allí funciona todo lo que corre en el navegador: obras, máquinas, sonido, efectos, configuración, taller y editor MIDI. Lo que no puede vivir ahí es el render en Blender (necesita Blender y GPU), que se hace en tu máquina o en una granja de render.
+
+```bash
+python3 tools/build_bank.py   # si aún no tienes el banco de sonidos (va dentro del .zip)
+npm run build:web             # → web/sesolibre-music-machine-web.zip (~88 MB)
+```
+
+1. En cPanel, abre el **Administrador de archivos** y entra a `public_html`, o a una subcarpeta, por ejemplo `public_html/musica`. Las rutas son relativas: funciona en la raíz o en cualquier subcarpeta, sin configurar nada.
+2. **Cargar** el .zip y luego **Extraer**. Incluye un `.htaccess` (archivo oculto) con los tipos de archivo (`.ogg`, `.glb`, `.mid`), caché para las muestras y sin listado de carpetas.
+3. Abre `https://tu-dominio/musica/`. Con `?demo=primera-noel` (u otra demo) se abre directo en esa obra.
+
+Diferencias con el modo local:
+- "Exportar para Blender" descarga un solo `<obra>_blender.zip` con `escena.glb`, `audio.wav`, `meta.json` y `creditos.txt`. Lo descomprimes y renderizas con `blender/render.py --dir <carpeta>` en una máquina con Blender.
+- "Rigs base para artistas" y "Abrir carpeta" no aparecen, porque escriben en el disco del proyecto.
+- Los modelos de artista (`public/maquinas/*.glb`) se incluyen si existen al compilar.
+- El botón **Créditos** lista las fuentes de cada sonido con su licencia (las CC-BY exigen crédito visible), los villancicos de Mutopia y el software. Todas las fuentes del banco permiten redistribuir (CC0, CC-BY, dominio público).
 ## Cómo está hecho
 
 ```

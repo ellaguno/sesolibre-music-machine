@@ -296,7 +296,7 @@ for (const id of ['fxLights', 'fxLasers', 'fxFireworks', 'fxDensity', 'fxIntensi
   if (state.bytes && !state.busy) await load(state.bytes, state.name, true);
 };
 $('fxBloom').oninput = () => { cfg.fxBloom = bloom.strength = Number($('fxBloom').value); saveCfg(); };
-$('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; showRows(); };
+$('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; $('creditos').hidden = true; showRows(); };
 $('closeConfig').onclick = () => { $('config').hidden = true; };
 
 // ---------- Taller de instrumentos
@@ -346,7 +346,8 @@ $('export').onclick = async () => {
   player.stop(); $('play').textContent = '▶';
   try {
     const r = await exportForBlender({ perf: state.perf, bank, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
-    done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
+    if (!r.dir) status(`Listo: ${r.frames} cuadros. Se descargó ${state.project}_blender.zip (escena.glb, audio.wav, meta.json, creditos.txt). Descomprímelo y renderiza con blender/render.py del proyecto: --dir la carpeta ${state.project}.`);
+    else done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
       `Para el video: blender -b -P blender/render.py -- --dir export/${state.project}  (o --save-blend para un .blend)`);
   } catch (err) {
     console.error(err);
@@ -401,10 +402,32 @@ const demoSel = $('demoSel');
 for (const [id, name] of Object.entries(DEMOS)) demoSel.add(new Option(name, id));
 function loadDemo(id) {
   demoSel.value = id;
-  return fetch(`/demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
+  return fetch(`${import.meta.env.BASE_URL}demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
 }
 demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
+// ---------- Créditos (obligatorios para las muestras CC-BY al publicar)
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+function renderCredits() {
+  const src = Object.values(bank.data?.sources || {});
+  $('credList').innerHTML = `
+    <div>${link('https://github.com/ellaguno/sesolibre-music-machine', 'SesoLibre · Music Machine')}: código bajo licencia Apache 2.0.</div>
+    <h4>Sonidos</h4>
+    <ul>${src.map((x) => `<li>${link(x.url, x.name)}, de ${esc(x.author)} (${esc(x.license)})</li>`).join('') || '<li>Sin banco de muestras: sonido sintético.</li>'}</ul>
+    <h4>Música</h4>
+    <ul>
+      <li>Engranajes y La fragua: obras originales del proyecto.</li>
+      <li>Villancicos de dominio público del ${link('https://www.mutopiaproject.org', 'Mutopia Project')}: The First Noel (tradicional), Carol (Richard Storrs Willis), Nuż my dziś krześcijani (anónimo, 1586) y Kontakion de Navidad (Dmitri Bortniansky), orquestados para las máquinas.</li>
+    </ul>
+    <h4>Software</h4>
+    <ul><li>${link('https://threejs.org', 'three.js')} (MIT) y ${link('https://vite.dev', 'Vite')} (MIT).</li></ul>`;
+}
+$('openCreditos').onclick = () => { renderCredits(); $('creditos').hidden = !$('creditos').hidden; $('config').hidden = true; };
+$('closeCreditos').onclick = () => { $('creditos').hidden = true; };
+// Versión web (sin servidor local): oculta lo que escribe en el disco del proyecto
+if (!import.meta.env.DEV) document.body.classList.add('web');
+
 window.__smm = { state, player, scene, camera, controls, renderer, stage, taller, editor, draw, composer };

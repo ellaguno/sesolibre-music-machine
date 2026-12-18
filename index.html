@@ -60,6 +60,12 @@
     #edInfo { color: var(--dim); font-size: 12px; margin-left: auto; }
     #edRoll { flex: 1; min-height: 0; width: 100%; display: block; border-radius: 6px; touch-action: none; }
     body.editando #hint { display: none; }
+    #creditos { top: 14px; right: 238px; width: 380px; max-height: calc(100vh - 120px); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    #creditos h4 { margin: 8px 0 2px; font-size: 12px; color: var(--acc); font-weight: 600; }
+    #creditos ul { margin: 0; padding-left: 16px; color: var(--dim); }
+    #creditos li { margin: 2px 0; }
+    #creditos a { color: var(--fg); }
+    body.web .solo-local { display: none !important; }
     #insts select { width: auto; max-width: 190px; padding: 2px 4px; font-size: 12px; }
     #info li.user { color: var(--fg); }
     #hint { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 12px; }
@@ -83,11 +89,16 @@
     <button id="openTaller">Taller de instrumentos</button>
     <button id="openEditor" title="Editar las notas del MIDI">✎ Editor MIDI</button>
     <button id="export" class="primary">Exportar para Blender</button>
-    <button id="rigs" title="Escribe rigs/<máquina>.glb con todas las piezas y sus propiedades smm_* (ver docs/RIGS.md)">Rigs base para artistas</button>
+    <button id="rigs" class="solo-local" title="Escribe rigs/<máquina>.glb con todas las piezas y sus propiedades smm_* (ver docs/RIGS.md)">Rigs base para artistas</button>
+    <button id="openCreditos">Créditos</button>
     <div id="status"></div>
     <input type="file" id="fileMidi" accept=".mid,.midi" hidden />
     <input type="file" id="fileImg" accept="image/*" hidden />
     <input type="file" id="fileVideo" accept="video/*" hidden />
+  </div>
+  <div id="creditos" class="panel" hidden>
+    <div class="head"><strong>Créditos</strong><button id="closeCreditos" title="Cerrar">✕</button></div>
+    <div id="credList"></div>
   </div>
   <div id="config" class="panel" hidden>
     <div class="head"><b>Configuración</b><button id="closeConfig" title="Cerrar">✕</button></div>

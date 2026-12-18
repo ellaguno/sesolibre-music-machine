@@ -31,14 +31,20 @@ export function canonicalNotes(def) {
 export async function loadOverrides() {
   const loader = new GLTFLoader();
   const found = new Map();
-  await Promise.all(MACHINES.map(async (def) => {
+  // En la versión web, build:web deja maquinas/lista.json con los modelos que hay (así no se
+  // piden once archivos que casi nunca existen y el hosting no registra errores 404).
+  let only = null;
+  if (!import.meta.env.DEV) {
+    try { const r = await fetch(`${import.meta.env.BASE_URL}maquinas/lista.json`); only = r.ok ? await r.json() : []; } catch { only = []; }
+  }
+  await Promise.all(MACHINES.filter((def) => !only || only.includes(def.id)).map(async (def) => {
     try {
-      const res = await fetch(`/maquinas/${def.id}.glb`);
+      const res = await fetch(`${import.meta.env.BASE_URL}maquinas/${def.id}.glb`);
       if (!res.ok) return;
       const buf = await res.arrayBuffer();
       // el servidor de desarrollo responde index.html a rutas inexistentes: verificar la firma glTF
       if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== 'glTF') return;
-      const gltf = await loader.parseAsync(buf, '/maquinas/');
+      const gltf = await loader.parseAsync(buf, `${import.meta.env.BASE_URL}maquinas/`);
       found.set(def.id, gltf.scene);
       console.info(`Máquina "${def.name}" cargada de /maquinas/${def.id}.glb`);
     } catch (e) { console.warn(`No se pudo cargar /maquinas/${def.id}.glb`, e); }

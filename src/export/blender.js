@@ -40,18 +40,28 @@ function bake(perf, cine, cam) {
 }
 
 async function save(project, file, data, type) {
-  try {
+  if (import.meta.env.DEV) try {
     const res = await fetch(`/api/export/${encodeURIComponent(project)}/${encodeURIComponent(file)}`, { method: 'POST', body: data });
     if (res.ok) return (await res.json()).path;
   } catch { /* sin servidor de desarrollo: se descarga */ }
+  // Sin servidor local (versión web): se junta todo y al final se descarga un .zip
+  pending.push({ name: `${project}/${file}`, data });
+  return `descargado: ${project}/${file}`;
+}
+let pending = [];
+async function downloadZip(project) {
+  const { makeZip } = await import('./zip.js');
+  const blob = await makeZip(pending);
+  pending = [];
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type }));
-  a.download = `${project}_${file}`;
+  a.href = URL.createObjectURL(blob);
+  a.download = `${project}_blender.zip`;
   a.click();
-  return `descargado: ${a.download}`;
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 export async function exportForBlender({ perf, bank, cine, stage, project, currentT, onProgress }) {
+  pending = [];
   onProgress?.('Horneando animación…');
   await new Promise((r) => setTimeout(r, 30));
   const cam = new THREE.PerspectiveCamera(CINE_FOV, 16 / 9, 0.05, 200);
@@ -119,5 +129,6 @@ export async function exportForBlender({ perf, bank, cine, stage, project, curre
   // Texto listo para la descripción del video (las licencias CC-BY exigen crédito).
   const lines = [`Sonidos de "${project}":`, ...meta.credits.map((c) => `- ${c.name}, de ${c.author} (${c.license}) ${c.url}`)];
   await save(project, 'creditos.txt', lines.join('\n') + '\n', 'text/plain');
+  if (pending.length) await downloadZip(project);
   return { glbPath, frames, dir: /^descargado/.test(glbPath) ? null : glbPath.replace(/[\\/][^\\/]+$/, '') };
 }

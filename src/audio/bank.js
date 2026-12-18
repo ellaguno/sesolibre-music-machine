@@ -3,7 +3,7 @@
 // así el WAV exportado suena idéntico a lo que se oye en vivo.
 
 export class Bank {
-  constructor(base = '/banco/') {
+  constructor(base = `${import.meta.env.BASE_URL}banco/`) {
     this.base = base;
     this.data = null;
     this.buffers = new Map();
