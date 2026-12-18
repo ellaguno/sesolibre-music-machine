@@ -289,6 +289,21 @@ $('closeTaller').onclick = () => {
 };
 
 function status(s) { $('status').textContent = s; }
+// Aviso al terminar con la carpeta donde quedaron los archivos y un botón para abrirla.
+function done(text, dir, extra = '') {
+  const el = $('status');
+  el.textContent = '';
+  el.append(text);
+  if (!dir) return;
+  const code = document.createElement('code');
+  code.textContent = dir;
+  el.append(document.createElement('br'), code);
+  if (extra) { const p = document.createElement('div'); p.textContent = extra; el.append(p); }
+  const b = document.createElement('button');
+  b.textContent = 'Abrir carpeta';
+  b.onclick = () => fetch('/api/open', { method: 'POST', body: JSON.stringify({ dir }) }).then((r) => { if (!r.ok) status('No se pudo abrir la carpeta'); });
+  el.append(b);
+}
 
 $('export').onclick = async () => {
   if (!state.perf || state.busy) return;
@@ -296,7 +311,8 @@ $('export').onclick = async () => {
   player.stop(); $('play').textContent = '▶';
   try {
     const r = await exportForBlender({ perf: state.perf, bank, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
-    status(`Listo: ${r.frames} frames → export/${state.project}/`);
+    done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
+      `Para el video: blender -b -P blender/render.py -- --dir export/${state.project}  (o --save-blend para un .blend)`);
   } catch (err) {
     console.error(err);
     status(`Error al exportar: ${err.message}`);
@@ -306,7 +322,7 @@ $('export').onclick = async () => {
 $('rigs').onclick = async () => {
   if (state.busy) return;
   state.busy = true;
-  try { const f = await exportRigs(status); status(`Listo: ${f.length} rigs → rigs/`); }
+  try { const r = await exportRigs(status); done(`Listo: ${r.files.length} rigs (.glb) en:`, r.dir, 'Ábrelos en Blender con el panel de blender/rig_kit.py (ver docs/RIGS.md).'); }
   catch (err) { console.error(err); status(`Error: ${err.message}`); }
   finally { state.busy = false; }
 };

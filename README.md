@@ -5,6 +5,17 @@ Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene d
 - **Visor / diseñador en tiempo real** (Three.js): carga un MIDI, lo toca con grabaciones reales y muestra las máquinas tocándolo. Puedes mover la cámara libre o ver la "cámara de cine".
 - **Render final en Blender**: el visor exporta la escena animada (GLB) y el audio (WAV). Un script de Blender la renderiza con EEVEE o Cycles, en tu máquina o en una granja.
 
+![Escenario con luces y láseres sincronizados con la música (visor)](docs/img/escenario-luces.jpg)
+
+| | |
+|---|---|
+| ![Batería de pistones: tensores, aros y parches con movimiento](docs/img/bateria.jpg) | ![Mirlo autómata en su jaula](docs/img/mirlo.jpg) |
+| *Batería: tensores, aros y parches que se mueven* | *Mirlo autómata con plumaje procedural* |
+| ![Platillo con surcos de torno y martillado](docs/img/platillo.jpg) | ![Render en Blender: The First Noel](docs/img/blender-primera-noel.jpg) |
+| *Platillo con surcos de torno y martillado* | *Render en Blender (EEVEE): The First Noel* |
+| ![Render en Blender: La fragua](docs/img/blender-fragua.jpg) | |
+| *Render en Blender: La fragua, maderas procedurales* | |
+
 ## Uso rápido
 
 ```bash
@@ -17,6 +28,7 @@ npm run dev                   # http://localhost:5178
 - Arrastra un `.mid` a la ventana para cargar otra obra, o una imagen o un video para usarlos de fondo.
 - **Instrumentos de cada pista:** en el panel de la obra, cada pista tiene una lista para cambiar su instrumento (cualquiera del banco, o una sección de cuerdas o metales); la máquina cambia con él. La elección se recuerda por obra en el navegador; "Automático" vuelve a lo que dice el MIDI.
 - **⚙ Configuración:** fondo de color sólido (el piso se funde con él), degradado, noche estrellada, imagen o video, y la exposición. El video sigue a la música al tocar y al saltar. Al exportar, Blender recibe el color y, si el fondo es un video, el archivo original (`export/<obra>/fondo.*`), que `render.py` pone como película en la pantalla cilíndrica, sincronizada y en bucle.
+- **Dónde quedan los archivos:** "Exportar para Blender" escribe `escena.glb`, `audio.wav`, `meta.json` y `creditos.txt` en `export/<obra>/` (no un .blend; ése sólo sale con `render.py --save-blend`), y "Rigs base para artistas" escribe `rigs/*.glb`. Al terminar, el visor muestra la ruta completa y un botón **Abrir carpeta** que la abre en el explorador de archivos.
 - **Luces y láseres:** cada máquina tiene una cabeza móvil en una parrilla colgada sobre el escenario, que la ilumina con su color en cada nota, y un emisor de láser al fondo que dispara un rayo por nota, con un ángulo que depende de la altura de la nota. Los haces se desvanecen cuando la cámara se les acerca. En Configuración se activan, se ajusta su intensidad y el resplandor. En Blender son mallas animadas más una luz de foco real por cabeza, con su intensidad cuadro por cuadro (`meta.json` → `effects.lights`), y un resplandor (glare) en el compositor.
 - **Taller de instrumentos:** muestra una máquina sola para verla y tocarla con el ratón o el teclado de la computadora (Z S X D C… y Q 2 W 3 E…, flechas para la octava), con su sonido, articulaciones, intensidad y una demostración.
 - **Exportar para Blender** escribe `export/<obra>/escena.glb`, `audio.wav` y `meta.json`.
