@@ -13,8 +13,8 @@ Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene d
 | *Batería: tensores, aros y parches que se mueven* | *Mirlo autómata con plumaje procedural* |
 | ![Platillo con surcos de torno y martillado](docs/img/platillo.jpg) | ![Render en Blender: The First Noel](docs/img/blender-primera-noel.jpg) |
 | *Platillo con surcos de torno y martillado* | *Render en Blender (EEVEE): The First Noel* |
-| ![Render en Blender: La fragua](docs/img/blender-fragua.jpg) | |
-| *Render en Blender: La fragua, maderas procedurales* | |
+| ![Render en Blender: La fragua](docs/img/blender-fragua.jpg) | ![Render en Blender: fuegos artificiales, láseres y focos](docs/img/blender-fuegos.jpg) |
+| *Render en Blender: La fragua, maderas procedurales* | *Render en Blender: fuegos artificiales, láseres y focos* |
 
 ## Uso rápido
 
@@ -30,6 +30,7 @@ npm run dev                   # http://localhost:5178
 - **⚙ Configuración:** fondo de color sólido (el piso se funde con él), degradado, noche estrellada, imagen o video, y la exposición. El video sigue a la música al tocar y al saltar. Al exportar, Blender recibe el color y, si el fondo es un video, el archivo original (`export/<obra>/fondo.*`), que `render.py` pone como película en la pantalla cilíndrica, sincronizada y en bucle.
 - **Dónde quedan los archivos:** "Exportar para Blender" escribe `escena.glb`, `audio.wav`, `meta.json` y `creditos.txt` en `export/<obra>/` (no un .blend; ése sólo sale con `render.py --save-blend`), y "Rigs base para artistas" escribe `rigs/*.glb`. Al terminar, el visor muestra la ruta completa y un botón **Abrir carpeta** que la abre en el explorador de archivos.
 - **Luces y láseres:** cada máquina tiene una cabeza móvil en una parrilla colgada sobre el escenario, que la ilumina con su color en cada nota, y un emisor de láser al fondo que dispara un rayo por nota, con un ángulo que depende de la altura de la nota. Los haces se desvanecen cuando la cámara se les acerca. En Configuración se activan, se ajusta su intensidad y el resplandor. En Blender son mallas animadas más una luz de foco real por cabeza, con su intensidad cuadro por cuadro (`meta.json` → `effects.lights`), y un resplandor (glare) en el compositor.
+- **Fuegos artificiales:** cada estallido cae exactamente sobre un acento de la música: acordes fuertes, golpes de bombo o platillo, y una ráfaga en el último acento de la obra. El cohete sale antes, lo justo para llegar arriba en ese instante. Hay cinco tipos (peonía, anillo, sauce dorado, palmera y crisantemo), con el color de la máquina que manda en ese acento, estelas y un destello que ilumina el escenario. La cámara de cine agrega un plano abierto y bajo, que mira hacia arriba, en los tramos con los estallidos más fuertes. En Configuración se activan y se ajusta su cantidad. En Blender (`meta.json` → `fireworks`) cada estallido es un objeto con Geometry Nodes que calcula las posiciones de forma analítica, sin simulación, así que un cuadro suelto se ve igual que en la animación; además lleva su cohete y su destello de luz.
 - **Taller de instrumentos:** muestra una máquina sola para verla y tocarla con el ratón o el teclado de la computadora (Z S X D C… y Q 2 W 3 E…, flechas para la octava), con su sonido, articulaciones, intensidad y una demostración.
 - **Exportar para Blender** escribe `export/<obra>/escena.glb`, `audio.wav` y `meta.json`.
 
@@ -127,7 +128,7 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 ## Próximos pasos
 
-- Escenario: HDRI en el visor, escenas 3D de fondo y efectos (partículas, fuegos artificiales, balines, agua).
+- Escenario: HDRI en el visor, escenas 3D de fondo y efectos (balines, agua).
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
 - Máquinas para arpa y percusión orquestal (timbales, campanas).
 - Editor de cámara y de distribución de las máquinas en el escenario.

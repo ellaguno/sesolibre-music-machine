@@ -108,6 +108,7 @@ export async function exportForBlender({ perf, bank, cine, stage, project, curre
     camera: cam.name, stage: stage.mode,
     background: { mode: bgc.mode, color: bgc.color, video: videoName },
     effects: perf.effects ? { lights: perf.effects.lights(FPS, frames) } : null,
+    fireworks: perf.fireworks ? perf.fireworks.meta() : null,
     instruments: perf.instruments.map((i) => ({ name: i.name, kind: i.kind, notes: i.notes.length, focus: i.focus.toArray() })),
     parts: perf.parts,
     credits: bank.creditsFor(perf.files),

@@ -32,6 +32,24 @@ export function createCineCam(perf) {
     if (bestCount <= 0 && kind !== 'final') kind = 'general';
     shots.push({ t0, t1, kind, inst: best, seed: i });
   }
+  // Con fuegos artificiales: los planos donde estalla el más fuerte se vuelven un plano
+  // abierto y bajo que mira hacia arriba (escenario abajo, fuegos arriba). Uno de cada ~3.
+  const bursts = perf.fireworks?.bursts || [];
+  if (bursts.length) {
+    const cands = shots.map((s, i) => {
+      const inShot = bursts.filter((b) => b.t >= s.t0 + 0.3 && b.t < s.t1 - 0.8);
+      return { i, score: inShot.reduce((a, b) => a + b.strength, 0) };
+    }).filter((c) => c.score > 0 && c.i > 0 && c.i < shots.length - 1).sort((a, b) => b.score - a.score);
+    const max = Math.max(1, Math.round(shots.length / 3));
+    const used = new Set();
+    for (const c of cands) {
+      if (used.size >= max) break;
+      if (used.has(c.i - 1) || used.has(c.i + 1)) continue;
+      used.add(c.i);
+      shots[c.i].kind = 'fuegos';
+    }
+  }
+  const sky = bursts.length > 0;
 
   const tmp = new THREE.Vector3();
   function frontOf(inst) {
@@ -52,6 +70,11 @@ export function createCineCam(perf) {
       case 'final':
         pos.set(0, 2.8 + 3 * p, 8 + 5 * p);
         target.copy(center);
+        if (sky) { pos.y = 1.6 + 1.2 * p; target.set(0, 3.4, -3); } // el remate de fuegos en cuadro
+        break;
+      case 'fuegos':
+        pos.set(side * (2.5 - 3 * p), 1.3 + 0.3 * p, 11.5 - 1.2 * p);
+        target.set(side * 0.6, 3.7, -4);
         break;
       case 'orbita': {
         const a = -0.6 + 1.2 * p * side;

@@ -168,7 +168,7 @@ for mat in bpy.data.materials:
                 node.inputs["Strength"].default_value = 1.5 if mat.name.startswith("Haz_") else 8.0
 
 # Resplandor (láseres, lentes): glare en el compositor
-if fx or any(m.name.startswith("Laser_") for m in bpy.data.materials):
+if fx or (meta.get("fireworks") or {}).get("bursts") or any(m.name.startswith("Laser_") for m in bpy.data.materials):
     try:
         scene.use_nodes = True
         tree = scene.node_tree
@@ -192,6 +192,185 @@ if fx or any(m.name.startswith("Laser_") for m in bpy.data.materials):
         tree.links.new(glare.outputs["Image"], comp.inputs["Image"])
     except Exception as err:  # el compositor cambió entre versiones: sin resplandor no pasa nada
         print(f"[render] sin resplandor: {err}")
+
+# --- Fuegos artificiales: un objeto por estallido, posiciones analíticas con Geometry Nodes ---
+# (sin simulación: se ve igual al renderizar un cuadro suelto o toda la animación)
+fw = meta.get("fireworks") or {}
+if fw.get("bursts"):
+    import math, random
+    FPS = meta["fps"]
+    DRAG = fw.get("drag", 2.2)
+    FLIGHT = fw.get("flight", 1.05)
+    TRAIL, TRAIL_DT = 4, 0.035
+
+    def fw_nodes():
+        g = bpy.data.node_groups.new("SMM_Fuegos", "GeometryNodeTree")
+        g.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        for nm in ("Inicio", "Velocidad", "Gravedad", "Vida", "Radio"):
+            g.interface.new_socket(nm, in_out="INPUT", socket_type="NodeSocketFloat")
+        g.interface.new_socket("Material", in_out="INPUT", socket_type="NodeSocketMaterial")
+        g.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        N, L = g.nodes, g.links
+        gi, go = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+
+        def attr(name, vec=False):
+            n = N.new("GeometryNodeInputNamedAttribute")
+            n.data_type = "FLOAT_VECTOR" if vec else "FLOAT"
+            n.inputs["Name"].default_value = name
+            return n.outputs["Attribute"]
+
+        def m(op, a, b=None, c=None):
+            n = N.new("ShaderNodeMath"); n.operation = op
+            for i, v in enumerate((a, b, c)):
+                if v is None: continue
+                if isinstance(v, (int, float)): n.inputs[i].default_value = v
+                else: L.new(v, n.inputs[i])
+            return n.outputs[0]
+
+        def vm(op, a, b=None, scale=None):
+            n = N.new("ShaderNodeVectorMath"); n.operation = op
+            L.new(a, n.inputs[0])
+            if b is not None: L.new(b, n.inputs[1])
+            if scale is not None:
+                if isinstance(scale, (int, float)): n.inputs["Scale"].default_value = scale
+                else: L.new(scale, n.inputs["Scale"])
+            return n.outputs["Vector"]
+
+        st = N.new("GeometryNodeInputSceneTime")
+        dirv = N.new("GeometryNodeInputPosition").outputs[0]
+        lag, kf, wt = attr("lag"), attr("kf"), attr("w")
+        # dt = segundos desde el estallido, menos el retraso de la muestra de estela
+        dt = m("SUBTRACT", m("DIVIDE", m("SUBTRACT", st.outputs["Frame"], gi.outputs["Inicio"]), float(FPS)), lag)
+        k = m("MULTIPLY", kf, float(DRAG))
+        e = m("DIVIDE", m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("MULTIPLY", k, -1.0), dt))), k)
+        drop = m("MULTIPLY", m("DIVIDE", gi.outputs["Gravedad"], k), m("SUBTRACT", dt, e))
+        off = vm("SCALE", dirv, scale=m("MULTIPLY", gi.outputs["Velocidad"], e))
+        cz = N.new("ShaderNodeCombineXYZ"); L.new(m("MULTIPLY", drop, -1.0), cz.inputs["Z"])
+        newpos = vm("ADD", off, cz.outputs[0])
+        sp = N.new("GeometryNodeSetPosition")
+        L.new(gi.outputs["Geometry"], sp.inputs["Geometry"]); L.new(newpos, sp.inputs["Position"])
+        # sólo vivas: 0 <= dt <= vida
+        u = m("DIVIDE", dt, gi.outputs["Vida"])
+        dead = m("MAXIMUM", m("LESS_THAN", dt, 0.0), m("GREATER_THAN", u, 1.0))
+        dg = N.new("GeometryNodeDeleteGeometry"); dg.domain = "POINT"
+        L.new(sp.outputs[0], dg.inputs["Geometry"]); L.new(dead, dg.inputs["Selection"])
+        fade = m("MULTIPLY", m("POWER", m("SUBTRACT", 1.0, u, None), 1.6), wt)
+        white = m("SUBTRACT", 1.0, m("MINIMUM", m("DIVIDE", dt, 0.14), 1.0))
+        sa = N.new("GeometryNodeStoreNamedAttribute"); sa.data_type = "FLOAT"; sa.domain = "POINT"
+        sa.inputs["Name"].default_value = "fade"
+        L.new(dg.outputs[0], sa.inputs["Geometry"]); L.new(fade, sa.inputs["Value"])
+        sb = N.new("GeometryNodeStoreNamedAttribute"); sb.data_type = "FLOAT"; sb.domain = "POINT"
+        sb.inputs["Name"].default_value = "blanco"
+        L.new(sa.outputs[0], sb.inputs["Geometry"]); L.new(white, sb.inputs["Value"])
+        ico = N.new("GeometryNodeMeshIcoSphere"); ico.inputs["Subdivisions"].default_value = 1
+        L.new(gi.outputs["Radio"], ico.inputs["Radius"])
+        sm = N.new("GeometryNodeSetMaterial")
+        L.new(ico.outputs["Mesh"], sm.inputs["Geometry"]); L.new(gi.outputs["Material"], sm.inputs["Material"])
+        iop = N.new("GeometryNodeInstanceOnPoints")
+        L.new(sb.outputs[0], iop.inputs["Points"]); L.new(sm.outputs[0], iop.inputs["Instance"])
+        sc = N.new("ShaderNodeCombineXYZ")
+        for c in ("X", "Y", "Z"): L.new(m("ADD", m("MULTIPLY", wt, 0.7), 0.3), sc.inputs[c])
+        L.new(sc.outputs[0], iop.inputs["Scale"])
+        L.new(iop.outputs[0], go.inputs["Geometry"])
+        return g
+
+    def fw_material(name, col, sec):
+        mat = bpy.data.materials.new(name); mat.use_nodes = True
+        nt = mat.node_tree; nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        em = nt.nodes.new("ShaderNodeEmission")
+        def a(nm):
+            n = nt.nodes.new("ShaderNodeAttribute"); n.attribute_type = "INSTANCER"; n.attribute_name = nm
+            return n.outputs["Fac"]
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+        nt.links.new(a("sec"), mix.inputs["Factor"])
+        mix.inputs[6].default_value = (*col[:3], 1)
+        mix.inputs[7].default_value = (*(sec or col)[:3], 1)
+        mw = nt.nodes.new("ShaderNodeMix"); mw.data_type = "RGBA"
+        nt.links.new(a("blanco"), mw.inputs["Factor"])
+        nt.links.new(mix.outputs[2], mw.inputs[6])
+        mw.inputs[7].default_value = (1, 0.95, 0.85, 1)
+        nt.links.new(mw.outputs[2], em.inputs["Color"])
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 14.0
+        nt.links.new(a("fade"), mul.inputs[0])
+        nt.links.new(mul.outputs[0], em.inputs["Strength"])
+        nt.links.new(em.outputs[0], out.inputs["Surface"])
+        return mat
+
+    def directions(b, rnd):
+        n, out = b["n"], []
+        if b["shape"] == "anillo":
+            tx, tz = rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6)
+            for i in range(n):
+                a = 2 * math.pi * i / n
+                v = (math.cos(a), math.sin(a), 0.0)
+                # inclinación del plano del anillo
+                x, y, z = v
+                y, z = y * math.cos(tx) - z * math.sin(tx), y * math.sin(tx) + z * math.cos(tx)
+                x, z = x * math.cos(tz) + z * math.sin(tz), -x * math.sin(tz) + z * math.cos(tz)
+                r = 0.95 + 0.1 * rnd.random()
+                out.append((x * r, y * r, z * r))
+        else:
+            for i in range(n):
+                zz = 1 - 2 * (i + 0.5) / n; rr = math.sqrt(max(0, 1 - zz * zz)); ph = i * 2.399963 + rnd.random() * 0.3
+                r = 0.85 + 0.25 * rnd.random()
+                out.append((math.cos(ph) * rr * r, math.sin(ph) * rr * r, zz * r))
+        return out
+
+    group = fw_nodes()
+    rocket_mat = fw_material("Fuego_cohete", (1.0, 0.75, 0.45), None)
+    coll = bpy.data.collections.new("Fuegos"); scene.collection.children.link(coll)
+    for bi, b in enumerate(fw["bursts"]):
+        rnd = random.Random(bi * 7919 + 17)
+        f0 = first + b["t"] * FPS
+        dirs = directions(b, rnd)
+        verts, lags, kfs, ws, secs = [], [], [], [], []
+        for i, d in enumerate(dirs):
+            kf = 0.8 + 0.4 * rnd.random()
+            sec = 1.0 if (b.get("second") and i % 2) else 0.0
+            for j in range(TRAIL):
+                verts.append(d); lags.append(j * TRAIL_DT * (1.8 if b["type"] == "palmera" else 1.0))
+                kfs.append(kf); ws.append((1 - j / TRAIL) * (0.55 if j else 1.0)); secs.append(sec)
+        me = bpy.data.meshes.new(f"Fuego_{bi}")
+        me.from_pydata(verts, [], [])
+        for nm, vals in (("lag", lags), ("kf", kfs), ("w", ws), ("sec", secs)):
+            at = me.attributes.new(nm, "FLOAT", "POINT"); at.data.foreach_set("value", vals)
+        ob = bpy.data.objects.new(f"Fuego_{bi}", me)
+        ob.location = b["pos"]
+        coll.objects.link(ob)
+        mod = ob.modifiers.new("Fuegos", "NODES"); mod.node_group = group
+        mat = fw_material(f"Fuego_{bi}", b["color"], b.get("second"))
+        ids = {it.name: it.identifier for it in group.interface.items_tree if getattr(it, "in_out", "") == "INPUT"}
+        for nm, val in (("Inicio", f0), ("Velocidad", b["speed"]), ("Gravedad", b["grav"]), ("Vida", b["life"]), ("Radio", 0.05), ("Material", mat)):
+            mod[ids[nm]] = val
+        # visible sólo mientras vive (ahorra evaluación)
+        for fr, hide in ((f0 - 2, True), (f0 - 1, False), (f0 + b["life"] * FPS + 2, False), (f0 + b["life"] * FPS + 3, True)):
+            ob.hide_render = hide; ob.keyframe_insert("hide_render", frame=fr)
+            ob.hide_viewport = hide; ob.keyframe_insert("hide_viewport", frame=fr)
+        # Cohete: cabeza y estela de esferitas con la trayectoria del visor
+        p0, p1 = b["from"], b["pos"]
+        fstart = int(math.floor(f0 - FLIGHT * FPS))
+        for j in range(6):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.06 if j == 0 else 0.04 * (1 - j / 7))
+            ro = bpy.context.active_object; ro.name = f"Cohete_{bi}_{j}"
+            ro.data.materials.append(rocket_mat)
+            for c in ro.users_collection: c.objects.unlink(ro)
+            coll.objects.link(ro)
+            ro.scale = (0, 0, 0); ro.keyframe_insert("scale", frame=fstart - 1)
+            for fr in range(fstart, int(math.ceil(f0)) + 1):
+                u = (fr - (f0 - FLIGHT * FPS)) / (FLIGHT * FPS) - j * 0.03
+                u = max(0.0, min(1.0, u)); s2 = 1 - (1 - u) ** 2
+                ro.location = [p0[c] + (p1[c] - p0[c]) * s2 for c in range(3)]
+                ro.keyframe_insert("location", frame=fr)
+                ro.scale = (1, 1, 1) if fr < f0 else (0, 0, 0)
+                ro.keyframe_insert("scale", frame=fr)
+        # Destello que ilumina el escenario
+        ld = bpy.data.lights.new(f"Destello_{bi}", "POINT"); ld.color = [min(1, c * 0.6 + 0.4) for c in b["color"][:3]]
+        ld.shadow_soft_size = 1.0
+        lo = bpy.data.objects.new(f"Destello_{bi}", ld); lo.location = p1; coll.objects.link(lo)
+        for fr, en in ((f0 - 1, 0), (f0, 40000 * b["strength"]), (f0 + 4, 9000 * b["strength"]), (f0 + 14, 0)):
+            ld.energy = en; ld.keyframe_insert("energy", frame=fr)
+    print(f"[render] fuegos artificiales: {len(fw['bursts'])} estallidos")
 
 # --- Motor y calidad ---
 w, h = (int(x) for x in args.res.lower().split("x"))

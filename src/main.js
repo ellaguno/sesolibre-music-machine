@@ -11,6 +11,7 @@ import { loadOverrides } from './machines/index.js';
 import { exportRigs } from './export/rigs.js';
 import { createTaller } from './taller.js';
 import { attachEffects } from './scene/effects.js';
+import { attachFireworks } from './scene/fireworks.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -82,6 +83,7 @@ async function load(bytes, name, keepT = false) {
   const perf = buildPerformance(score, bank, overrides, state.partInst);
   attachEffects(perf, COLORS, { lights: cfg.fxLights, lasers: cfg.fxLasers, intensity: cfg.fxIntensity,
     camera: (t) => (state.camMode === 'cine' && state.cine ? state.cine.at(t).pos : camera.position) });
+  if (cfg.fxFireworks) attachFireworks(perf, COLORS, { intensity: cfg.fxIntensity, density: cfg.fxDensity });
   scene.add(perf.root);
   state.perf = perf;
   state.cine = createCineCam(perf);
@@ -225,7 +227,7 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.re
 
 // ---------- Configuración: fondo y exposición (se recuerda entre visitas, salvo los archivos)
 const CFG_KEY = 'smm:config';
-const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3, fxLights: true, fxLasers: true, fxIntensity: 1, fxBloom: 0.6 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3, fxLights: true, fxLasers: true, fxFireworks: true, fxDensity: 1, fxIntensity: 1, fxBloom: 0.6 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
 function showRows() {
   for (const r of $('config').querySelectorAll('[data-for]')) r.hidden = !r.dataset.for.split(' ').includes($('bgMode').value);
 }
@@ -252,11 +254,11 @@ applyBg({ mode: cfg.mode });
 $('bgMode').onchange = () => applyBg();
 for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
 // Efectos: cambiar luces/láseres/intensidad rearma la obra en el mismo punto
-$('fxLights').checked = cfg.fxLights; $('fxLasers').checked = cfg.fxLasers; $('fxIntensity').value = cfg.fxIntensity; $('fxBloom').value = cfg.fxBloom;
+$('fxLights').checked = cfg.fxLights; $('fxLasers').checked = cfg.fxLasers; $('fxFireworks').checked = cfg.fxFireworks; $('fxDensity').value = cfg.fxDensity; $('fxIntensity').value = cfg.fxIntensity; $('fxBloom').value = cfg.fxBloom;
 bloom.strength = cfg.fxBloom;
 const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-for (const id of ['fxLights', 'fxLasers', 'fxIntensity']) $(id).onchange = async () => {
-  Object.assign(cfg, { fxLights: $('fxLights').checked, fxLasers: $('fxLasers').checked, fxIntensity: Number($('fxIntensity').value) });
+for (const id of ['fxLights', 'fxLasers', 'fxFireworks', 'fxDensity', 'fxIntensity']) $(id).onchange = async () => {
+  Object.assign(cfg, { fxLights: $('fxLights').checked, fxLasers: $('fxLasers').checked, fxFireworks: $('fxFireworks').checked, fxDensity: Number($('fxDensity').value), fxIntensity: Number($('fxIntensity').value) });
   saveCfg();
   if (state.bytes && !state.busy) await load(state.bytes, state.name, true);
 };
