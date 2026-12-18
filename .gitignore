@@ -1,7 +1,7 @@
 node_modules/
 dist/
-export/
-renders/
+/export/
+/renders/
 *.blend1
 samples/
 public/banco/
