@@ -114,6 +114,12 @@ Generado por `tools/build_bank.py`. Notas en MIDI (60 = Do central).
 |---|---|---|---|---|---|
 | Mecánica (`mecanica`) | crujido | 4 | 1 | 60–60 | Ship creaking sound design |
 
+## Cuerda pulsada
+
+| Instrumento | Articulación | Muestras | Capas | Rango | Fuente |
+|---|---|---|---|---|---|
+| Guitarra acústica (`guitarra`) | pulso | 15 | 1 | 40–83 | Acoustic Guitar (steel) — Martin HD28, Discord SFZ GM Bank |
+
 ## Avisos de afinación
 
 Muestras cuya altura medida no coincide con su nombre (puede ser un error de la medición).
@@ -162,6 +168,7 @@ Muestras cuya altura medida no coincide con su nombre (puede ser un error de la 
 | [VSCO-2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios (Sam Gossner) | CC0-1.0 |
 | [VSCO 256-Sample Pack](https://vis.versilstudios.net/) | Versilian Studios | Dominio público de facto (crédito solicitado, no exigido) |
 | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) | Alexander Holm | CC-BY-3.0 |
+| [Acoustic Guitar (steel) — Martin HD28, Discord SFZ GM Bank](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank) | Jeff Learman | CC0-1.0 |
 | [Ship creaking sound design](https://freesound.org/s/818587/) | designerschoice (Nicholas Judy) | CC-BY-4.0 |
 | [Mirlo (https://xeno-canto.org/904765)](https://xeno-canto.org/904765) | Latal | CC-BY-4.0 |
 | [Verderón (https://xeno-canto.org/642404)](https://xeno-canto.org/642404) | Kevin Ortega | CC-BY-4.0 |
@@ -170,4 +177,4 @@ Muestras cuya altura medida no coincide con su nombre (puede ser un error de la 
 | [Pita (https://xeno-canto.org/903851)](https://xeno-canto.org/903851) | Gerard Chartier | CC-BY-4.0 |
 | [Chotacabras (https://xeno-canto.org/1000907)](https://xeno-canto.org/1000907) | Noé Ferrari | CC-BY-4.0 |
 
-**Total:** 1639 muestras, 91 MB en Opus.
+**Total:** 1654 muestras, 92 MB en Opus.

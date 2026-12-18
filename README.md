@@ -53,10 +53,13 @@ Fuentes (no se versionan; solo el script). Para bajar la selección de VSCO-2 CE
 ```bash
 git clone --filter=blob:none --no-checkout --depth 1 https://github.com/sgossner/VSCO-2-CE.git samples/vsco2-ce
 cd samples/vsco2-ce && git sparse-checkout set --cone Strings "Brass/Trumpet" "Brass/F Horn" "Brass/Tenor Trombone" "Brass/Tuba" Woodwinds "Percussion/Marimba" "Percussion/Xylo" "Percussion/Glock" "Percussion/Timpani" "VSCO 1 Percussion/drums" && git checkout master
+# guitarra (15 WAV, unos 3 MB)
+mkdir -p samples/guitarra-martin && for n in 040__E2 043__G2 046_Bb2 049_Db3 052__E3 055__G3 058_Bb3 061_Db4 064__E4 068_Ab4 071__B4 074__D5 077__F5 080_Ab5 083__B5; do curl -sfL -o samples/guitarra-martin/MartinGM2_${n}_1.wav "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/master/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_${n}_1.wav"; done
 ```
 
 
 - `samples/vsco2-ce/`: selección de [VSCO-2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0), con cuerdas, metales, maderas y percusión.
+- `samples/guitarra-martin/`: guitarra Martin HD28 de Jeff Learman, del [Discord SFZ GM Bank](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank) (CC0).
 - `../sesolibre-music/assets/audio/raw/vsco-256/`: vibráfono, campanas y toms.
 - `../sesolibre-sonidos/assets/`: piano Salamander (CC-BY 3.0) y cantos de aves de xeno-canto (CC-BY 4.0).
 - `../sesolibre-music/assets/audio/events/`: crujidos de madera (CC-BY 4.0).
@@ -87,7 +90,7 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 | Teclado de martinetes | Piano de cola sin caja: la tecla baja, el martillo de fieltro sube a la cuerda y el apagador se levanta mientras suena | Piano Salamander |
 | Violín autómata | Dedos de latón en rieles sobre cada cuerda; arco en un yugo que gira para cambiar de cuerda, se apoya y frota; púas para el pizzicato | Violín solista (sus, stac, trem, pizz) |
 | Chelo autómata | La misma mecánica, a tamaño de chelo, con pica al suelo | Chelos |
-| Guitarra de atril | Guitarra inclinada hacia el público: dedos que pisan los trastes y una púa por cuerda sobre la boca | Síntesis de cuerda pulsada (pendiente: muestras de guitarra) |
+| Guitarra de atril | Guitarra inclinada hacia el público: dedos que pisan los trastes y una púa por cuerda sobre la boca | Guitarra acústica Martin HD28 (CC0) |
 
 ### Rigs para artistas
 
@@ -110,6 +113,6 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 - Escenario: HDRI y ciclorama con imagen proyectada también en el render de Blender.
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
-- Muestras de guitarra y máquinas para arpa y percusión orquestal (timbales, campanas).
+- Máquinas para arpa y percusión orquestal (timbales, campanas).
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.

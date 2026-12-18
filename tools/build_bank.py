@@ -9,6 +9,7 @@ Fuentes (no se copian al repositorio; solo el resultado procesado):
   samples/vsco2-ce/                              VSCO-2 Community Edition (CC0)
   ../sesolibre-music/assets/audio/raw/vsco-256/  VSCO 256-Sample Pack (dominio público de facto)
   ../sesolibre-sonidos/assets/audio/             piano Salamander (CC-BY 3.0), aves de xeno-canto (CC-BY 4.0)
+  samples/guitarra-martin/                      guitarra Martin HD28 del Discord SFZ GM Bank (CC0); ver README
   ../sesolibre-music/assets/audio/events/        crujidos (freesound 818587, CC-BY 4.0)
 
 Salida: public/banco/<instrumento>/<articulación>/*.ogg, public/banco/banco.json y docs/INVENTARIO.md.
@@ -32,6 +33,7 @@ SOURCES = {
     "vsco2ce": {"name": "VSCO-2 Community Edition", "author": "Versilian Studios (Sam Gossner)", "license": "CC0-1.0", "url": "https://github.com/sgossner/VSCO-2-CE"},
     "vsco256": {"name": "VSCO 256-Sample Pack", "author": "Versilian Studios", "license": "Dominio público de facto (crédito solicitado, no exigido)", "url": "https://vis.versilstudios.net/"},
     "salamander": {"name": "Salamander Grand Piano V3", "author": "Alexander Holm", "license": "CC-BY-3.0", "url": "https://archive.org/details/SalamanderGrandPianoV3"},
+    "martin": {"name": "Acoustic Guitar (steel) — Martin HD28, Discord SFZ GM Bank", "author": "Jeff Learman", "license": "CC0-1.0", "url": "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank"},
     "creak": {"name": "Ship creaking sound design", "author": "designerschoice (Nicholas Judy)", "license": "CC-BY-4.0", "url": "https://freesound.org/s/818587/"},
 }
 
@@ -89,6 +91,8 @@ INSTR = {
     "vibrafono":  ("Vibráfono", "percusion_afinada", "vsco256", {"golpe": (os.path.join(V256, "Vibes_soft*.wav"), False)}),
     "campanas":   ("Campanas tubulares", "percusion_afinada", "vsco256", {"golpe": (os.path.join(V256, "TB_hit*.wav"), False)}),
     "piano":      ("Piano", "teclado", "salamander", {"golpe": (os.path.join(SON, "audio/instruments/piano/*.ogg"), False)}),
+    # cuerda pulsada
+    "guitarra":   ("Guitarra acústica", "cuerda_pulsada", "martin", {"pulso": (os.path.join(ROOT, "samples/guitarra-martin/MartinGM2_*.wav"), False)}),
 }
 
 # Percusión sin altura: (instrumento, articulación) → patrón. La "nota" es la pieza.
@@ -289,6 +293,8 @@ def main():
             if not files: print(f"  - {art}: sin archivos ({pattern})"); continue
             if iid == "piano":  # ya procesado: el nombre es la nota MIDI
                 r = process_set(iid, art, files, sustain, True, src, 8, names=lambda f: int(os.path.splitext(os.path.basename(f))[0]))
+            elif iid == "guitarra":  # MartinGM2_040__E2_1.wav: el segundo campo es la nota MIDI
+                r = process_set(iid, art, files, sustain, True, src, 7, names=lambda f: int(os.path.basename(f).split("_")[1]))
             else:
                 r = process_set(iid, art, files, sustain, True, src, 9 if sustain else 5)
             if r:
@@ -311,7 +317,7 @@ def main():
         print("Aves"); build_birds(manifest)
     if not only or "mecanica" in only:
         build_mech(manifest)
-    manifest["sources"] = SOURCES
+    manifest["sources"] = {**manifest.get("sources", {}), **SOURCES}  # en reconstrucciones parciales conserva las demás
     os.makedirs(OUT, exist_ok=True)
     json.dump(manifest, open(path_json, "w"), ensure_ascii=False, indent=1)
     write_inventory(manifest)
