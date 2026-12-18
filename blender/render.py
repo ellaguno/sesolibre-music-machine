@@ -99,8 +99,34 @@ if args.hdri:
     nt.links.new(env.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = 0.6
 else:
-    bg.inputs["Color"].default_value = (0.012, 0.013, 0.016, 1)
+    # Color de fondo elegido en el visor (sRGB → lineal)
+    hexc = (meta.get("background") or {}).get("color") or "#050608"
+    lin = [((int(hexc[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)]
+    bg.inputs["Color"].default_value = (*lin, 1)
     bg.inputs["Strength"].default_value = 1.0
+
+# Fondo de video: la pantalla cilíndrica trae un cuadro fijo; se cambia por la película,
+# sincronizada con la obra (cuadro 1 del video = primer cuadro de la animación) y en bucle.
+# La pantalla se ve desde dentro: en el GLB es de una sola cara y EEVEE la descartaría.
+for mat in bpy.data.materials:
+    if mat.name.startswith("Ciclorama"):
+        mat.use_backface_culling = False
+bgv = (meta.get("background") or {}).get("video")
+if bgv and os.path.exists(os.path.join(src, bgv)):
+    movie = bpy.data.images.load(os.path.join(src, bgv))
+    movie.source = "MOVIE"
+    for mat in bpy.data.materials:
+        if not mat.name.startswith("Ciclorama") or not mat.use_nodes:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type == "TEX_IMAGE":
+                node.image = movie
+                iu = node.image_user
+                iu.frame_duration = movie.frame_duration or meta["frames"]
+                iu.frame_start = first
+                iu.use_cyclic = True
+                iu.use_auto_refresh = True
+    print(f"[render] video de fondo: {bgv} ({movie.frame_duration} cuadros)")
 
 # --- Motor y calidad ---
 w, h = (int(x) for x in args.res.lower().split("x"))

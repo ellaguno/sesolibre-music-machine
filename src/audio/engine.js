@@ -137,6 +137,13 @@ export class RealtimePlayer {
     this.timer = setInterval(() => this.pump(), 40);
   }
 
+  // Una nota suelta (el taller): 'when' en el reloj del contexto de audio.
+  playAt(ev, when) {
+    const ctx = this.ensure();
+    ctx.resume();
+    this.track(playEvent(ctx, this.graph, ev, Math.max(ctx.currentTime, when)));
+  }
+
   track(src) { if (!src) return; this.sources.add(src); src.onended = () => this.sources.delete(src); }
 
   pump() {

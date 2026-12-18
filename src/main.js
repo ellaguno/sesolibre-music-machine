@@ -9,6 +9,8 @@ import { createCineCam } from './scene/cinecam.js';
 import { exportForBlender } from './export/blender.js';
 import { loadOverrides } from './machines/index.js';
 import { exportRigs } from './export/rigs.js';
+import { createTaller } from './taller.js';
+import { MACHINES } from './machines/index.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -36,7 +38,7 @@ const COLORS = { marimba: '#e0a64b', bajo: '#6fb3d9', bateria: '#d9685f', cuerda
 const colorOf = (name) => { const m = state.perf?.instruments.find((i) => i.name === name); return m ? COLORS[m.kind] : 'transparent'; };
 let overrides = new Map();
 
-const state = { perf: null, cine: null, t: 0, camMode: 'cine', project: 'engranajes', busy: false };
+const state = { perf: null, cine: null, t: 0, camMode: 'cine', project: 'engranajes', busy: false, bytes: null, name: '', partInst: {} };
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -52,16 +54,24 @@ addEventListener('resize', resize);
 
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, '0')}`; }
 
-async function load(bytes, name) {
+// Instrumentos elegidos por pista, guardados por obra.
+const PI_KEY = (name) => `smm:instrumentos:${name}`;
+function loadPartInst(name) { try { return JSON.parse(localStorage.getItem(PI_KEY(name)) || '{}'); } catch { return {}; } }
+
+async function load(bytes, name, keepT = false) {
   player.stop();
+  $('play').textContent = '▶';
   if (state.perf) scene.remove(state.perf.root);
   const score = midiToScore(parseMidi(bytes));
   if (!score.notes.length) throw new Error('El MIDI no tiene notas');
-  const perf = buildPerformance(score, bank, overrides);
+  if (state.name !== name) state.partInst = loadPartInst(name);
+  state.bytes = bytes; state.name = name;
+  const perf = buildPerformance(score, bank, overrides, state.partInst);
   scene.add(perf.root);
   state.perf = perf;
   state.cine = createCineCam(perf);
-  state.t = 0;
+  state.t = keepT ? Math.min(state.t, perf.duration) : 0;
+  perf.root.visible = !taller?.active;
   state.project = name.replace(/\.(mid|midi)$/i, '').replace(/[^\w\-áéíóúñ]+/gi, '_');
   player.setPerformance(perf);
   state.busy = true;
@@ -70,11 +80,35 @@ async function load(bytes, name) {
   status(bank.ok ? '' : 'Sin banco de muestras: sonido sintético (python3 tools/build_bank.py)');
   $('piece').textContent = name.replace(/\.(mid|midi)$/i, '');
   $('meta').textContent = `${score.notes.length} notas · ${Math.round(score.bpm)} bpm · ${fmt(perf.duration)}`;
-  $('insts').innerHTML = perf.parts.map((p) => `<li><i style="background:${p.machines.length ? colorOf(p.machines[0]) : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.what} <em>→ ${p.machines.length ? p.machines.join(', ') : 'solo sonido'}</em></li>`).join('')
+  $('insts').innerHTML = perf.parts.map((p) => `<li class="${p.user ? 'user' : ''}"><i style="background:${p.machines.length ? colorOf(p.machines[0]) : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.drums ? p.what : instSelect(p)} <em>→ ${p.machines.length ? p.machines.join(', ') : 'solo sonido'}</em></li>`).join('')
     + perf.instruments.filter((m) => m.fromArtist).map((m) => `<li class="art">✎ ${m.name}: modelo del artista</li>`).join('');
+  for (const sel of $('insts').querySelectorAll('select[data-part]')) sel.value = state.partInst[sel.dataset.part] || '';
   perf.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   drawRoll();
 }
+
+// Selector del instrumento de cada pista: "automático" (lo que dice el MIDI) o cualquiera del banco.
+function instOptions() {
+  const ids = Object.entries(bank.data?.instruments || {}).filter(([id]) => id !== 'percusion' && id !== 'mecanica');
+  const fam = {};
+  for (const [id, d] of ids) (fam[d.family] ||= []).push([id, d.name]);
+  const FAM = { cuerdas: 'Cuerdas', cuerda_pulsada: 'Cuerda pulsada', metales: 'Metales', maderas: 'Maderas', teclado: 'Teclado', percusion_afinada: 'Percusión afinada', aves: 'Aves' };
+  let html = '<optgroup label="Secciones"><option value="grupo:cuerdas">Sección de cuerdas</option><option value="grupo:metales">Sección de metales</option></optgroup>';
+  for (const [f, list] of Object.entries(fam)) html += `<optgroup label="${FAM[f] || f}">${list.map(([id, n]) => `<option value="${id}">${n}</option>`).join('')}</optgroup>`;
+  return html;
+}
+let instOptionsHtml = null;
+function instSelect(p) {
+  instOptionsHtml ||= instOptions();
+  return `<select data-part="${p.key}" title="Instrumento de esta pista"><option value="">${p.user ? 'Automático' : `${p.what} (auto)`}</option>${instOptionsHtml}</select>`;
+}
+$('insts').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-part]');
+  if (!sel || state.busy) return;
+  if (sel.value) state.partInst[sel.dataset.part] = sel.value; else delete state.partInst[sel.dataset.part];
+  localStorage.setItem(PI_KEY(state.name), JSON.stringify(state.partInst));
+  await load(state.bytes, state.name, true);
+});
 
 // Mini partitura: cada máquina en su franja, con los cortes de cámara.
 function drawRoll() {
@@ -148,7 +182,6 @@ segmented('camSeg', (v) => {
   state.camMode = v;
   if (v === 'libre') { camera.fov = 40; camera.updateProjectionMatrix(); controls.target.set(0, 0.8, 0); }
 });
-segmented('stageSeg', (v) => stage.setMode(v));
 
 async function openFile(file) {
   if (/\.midi?$/i.test(file.name)) {
@@ -156,20 +189,79 @@ async function openFile(file) {
     catch (err) { status(`Error: ${err.message}`); }
   } else if (file.type.startsWith('image/')) {
     const img = new Image();
-    img.onload = () => {
-      stage.setImage(img); stage.setMode('ciclorama');
-      $('stageSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === 'ciclorama'));
-    };
+    img.onload = () => { $('imgName').textContent = file.name; applyBg({ mode: 'imagen', image: img }); };
     img.src = URL.createObjectURL(file);
+  } else if (file.type.startsWith('video/')) {
+    const v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = 'anonymous';
+    v.src = URL.createObjectURL(file);
+    v.addEventListener('loadeddata', () => { $('videoName').textContent = file.name; applyBg({ mode: 'video', video: v, videoFile: file }); }, { once: true });
   }
 }
 $('openMidi').onclick = () => $('fileMidi').click();
-$('openImg').onclick = () => $('fileImg').click();
+$('pickImg').onclick = () => $('fileImg').click();
+$('pickVideo').onclick = () => $('fileVideo').click();
+$('fileVideo').onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
 $('fileMidi').onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
 $('fileImg').onchange = (e) => e.target.files[0] && openFile(e.target.files[0]);
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
 addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+
+// ---------- Configuración: fondo y exposición (se recuerda entre visitas, salvo los archivos)
+const CFG_KEY = 'smm:config';
+const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+function showRows() {
+  for (const r of $('config').querySelectorAll('[data-for]')) r.hidden = !r.dataset.for.split(' ').includes($('bgMode').value);
+}
+function applyBg(extra = {}) {
+  const mode = extra.mode || $('bgMode').value;
+  if ((mode === 'imagen' && !extra.image && !stage.background.image) || (mode === 'video' && !extra.video && !stage.background.video)) {
+    $(mode === 'imagen' ? 'fileImg' : 'fileVideo').click();
+    $('bgMode').value = stage.background.mode;
+    showRows();
+    return;
+  }
+  $('bgMode').value = mode;
+  stage.setBackground({ mode, color: $('bgColor').value, top: $('bgTop').value, bottom: $('bgBottom').value, ...extra });
+  Object.assign(cfg, { mode: mode === 'imagen' || mode === 'video' ? cfg.mode : mode, color: $('bgColor').value, top: $('bgTop').value, bottom: $('bgBottom').value });
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  showRows();
+}
+$('bgMode').value = cfg.mode; $('bgColor').value = cfg.color; $('bgTop').value = cfg.top; $('bgBottom').value = cfg.bottom;
+$('exposure').value = cfg.exposure;
+const setExposure = () => { renderer.toneMappingExposure = Number($('exposure').value); $('expVal').textContent = Number($('exposure').value).toFixed(2); cfg.exposure = renderer.toneMappingExposure; localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); };
+$('exposure').oninput = setExposure;
+setExposure();
+applyBg({ mode: cfg.mode });
+$('bgMode').onchange = () => applyBg();
+for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
+$('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; showRows(); };
+$('closeConfig').onclick = () => { $('config').hidden = true; };
+
+// ---------- Taller de instrumentos
+const taller = createTaller({ scene, camera, controls, bank, player, getOverrides: () => overrides, onStatus: (s) => status(s) });
+let camBefore = null;
+$('openTaller').onclick = () => {
+  if (state.busy) return;
+  player.stop(); $('play').textContent = '▶';
+  camBefore = { mode: state.camMode, pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov };
+  state.camMode = 'libre'; camera.fov = 40; camera.updateProjectionMatrix();
+  if (state.perf) state.perf.root.visible = false;
+  document.body.classList.add('taller');
+  $('taller').hidden = false;
+  const first = state.perf?.instruments[0]?.kind;
+  taller.enter(MACHINES.some((m) => m.id === first) ? first : undefined);
+};
+$('closeTaller').onclick = () => {
+  taller.exit();
+  document.body.classList.remove('taller');
+  $('taller').hidden = true;
+  if (state.perf) state.perf.root.visible = true;
+  if (camBefore) {
+    state.camMode = camBefore.mode; camera.position.copy(camBefore.pos); controls.target.copy(camBefore.target); camera.fov = camBefore.fov; camera.updateProjectionMatrix();
+  }
+};
 
 function status(s) { $('status').textContent = s; }
 
@@ -197,12 +289,19 @@ $('rigs').onclick = async () => {
 function frame() {
   requestAnimationFrame(frame);
   const perf = state.perf;
+  if (taller.active) {
+    taller.update();
+    controls.update();
+    renderer.render(scene, camera);
+    return;
+  }
   if (perf) {
     if (player.playing) {
       state.t = player.time();
       if (state.t >= perf.duration) { player.stop(); state.t = perf.duration; $('play').textContent = '▶'; }
     }
     perf.update(state.t);
+    stage.syncVideo(state.t, player.playing);
     if (state.camMode === 'cine') state.cine.apply(camera, state.t);
     $('time').textContent = `${fmt(state.t)} / ${fmt(perf.duration)}`;
     drawPlayhead();
@@ -231,4 +330,4 @@ demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
-window.__smm = { state, player, scene, camera, controls, renderer };
+window.__smm = { state, player, scene, camera, controls, renderer, stage, taller };

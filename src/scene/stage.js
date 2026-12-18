@@ -65,32 +65,92 @@ export function createStage(scene, renderer) {
     cyc = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 9, 128, 1, true, Math.PI * 0.15, Math.PI * 1.7), cycMat);
     cyc.name = 'Ciclorama';
     cyc.position.y = 4.4; // la abertura queda al frente, detrás de la cámara
-    cycMat.map = defaultCycImage();
     group.add(cyc);
     return cyc;
   }
-
-  function setMode(mode) {
-    if (mode === 'ciclorama') {
-      ensureCyc().visible = true;
-      scene.fog.near = 40; scene.fog.far = 80;
-    } else {
-      if (cyc) cyc.visible = false;
-      scene.fog.near = 12; scene.fog.far = 30;
-    }
-    this.mode = mode;
-  }
-
-  function setImage(img) {
-    ensureCyc();
-    const tex = new THREE.Texture(img);
+  function gradientTexture(top, bottom) {
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 512;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 512);
+    grd.addColorStop(0, top); grd.addColorStop(1, bottom);
+    g.fillStyle = grd; g.fillRect(0, 0, 16, 512);
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
+    return tex;
+  }
+  function setMap(tex) {
+    const old = cycMat.map;
     cycMat.map = tex;
     cycMat.needsUpdate = true;
+    if (old && old !== tex && !old.userData.keep) old.dispose();
   }
 
-  return { group, lights, floor, setMode, setImage, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
+  /**
+   * Fondo. cfg: { mode: 'color' | 'degradado' | 'estrellas' | 'imagen' | 'video', color, top,
+   * bottom, image (HTMLImageElement), video (HTMLVideoElement), videoFile (File, para exportar) }.
+   * Color: el piso se funde con el color de fondo. Los demás se proyectan en una pantalla
+   * cilíndrica (ciclorama) que viaja a Blender en el GLB; el video se sustituye allá por la
+   * película original.
+   */
+  const bg = { mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830' };
+  function setBackground(cfg) {
+    Object.assign(bg, cfg);
+    if (bg.mode !== 'video' && bg.video) bg.video.pause();
+    const c = new THREE.Color(bg.color);
+    scene.background = c;
+    scene.fog.color = c;
+    if (bg.mode === 'color') {
+      if (cyc) cyc.visible = false;
+      scene.fog.near = 12; scene.fog.far = 30;
+      api.mode = 'vacio';
+      return;
+    }
+    ensureCyc().visible = true;
+    scene.fog.near = 40; scene.fog.far = 80;
+    api.mode = 'ciclorama';
+    if (bg.mode === 'degradado') setMap(gradientTexture(bg.top, bg.bottom));
+    else if (bg.mode === 'estrellas') { starTex ||= defaultCycImage(); starTex.userData.keep = true; setMap(starTex); }
+    else if (bg.mode === 'imagen' && bg.image) {
+      const tex = new THREE.Texture(bg.image);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      setMap(tex);
+    } else if (bg.mode === 'video' && bg.video) {
+      const tex = new THREE.VideoTexture(bg.video);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      setMap(tex);
+    }
+  }
+  let starTex = null;
+
+  // El video sigue a la música: misma posición al saltar y pausa cuando la obra se detiene.
+  function syncVideo(t, playing) {
+    const v = bg.mode === 'video' && bg.video;
+    if (!v || !v.duration) return;
+    const want = t % v.duration;
+    if (playing) {
+      if (v.paused) { v.currentTime = want; v.play().catch(() => {}); }
+      else if (Math.abs(v.currentTime - want) > 0.3) v.currentTime = want;
+    } else {
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - want) > 0.04) v.currentTime = want;
+    }
+  }
+  // Para capturar cuadro por cuadro: espera a que el video muestre exactamente el tiempo t.
+  function seekVideo(t) {
+    const v = bg.mode === 'video' && bg.video;
+    if (!v || !v.duration) return Promise.resolve();
+    v.pause();
+    return new Promise((res) => { v.addEventListener('seeked', res, { once: true }); v.currentTime = t % v.duration; });
+  }
+
+  // Compatibilidad con los botones anteriores
+  function setMode(mode) { setBackground({ mode: mode === 'ciclorama' ? 'estrellas' : 'color' }); }
+  function setImage(img) { setBackground({ mode: 'imagen', image: img }); }
+
+  const api = { group, lights, floor, setMode, setImage, setBackground, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
+  return api;
 }
 
 // Entorno para reflejos: un escenario oscuro con pocas fuentes suaves, alineadas con las luces

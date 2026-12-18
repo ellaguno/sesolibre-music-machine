@@ -5,7 +5,8 @@ import { RigMachine } from '../rig/animator.js';
 import { resolvePart, splitInstrument, chooseArt, panOf, sendOf, GM_DRUMS } from '../audio/gm.js';
 
 // Agrupa las notas en partes (pista + canal) y decide el instrumento de cada una.
-function buildParts(score) {
+// partInst: { claveDeParte: 'violin' | 'grupo:cuerdas' | 'perc:timbal' } elegido por el usuario.
+function buildParts(score, partInst = {}) {
   const map = new Map();
   for (const n of score.notes) {
     const k = `${n.track}:${n.ch}`;
@@ -15,7 +16,11 @@ function buildParts(score) {
     if (p.program == null && n.program != null) p.program = n.program;
   }
   const parts = [...map.values()];
-  for (const p of parts) p.res = resolvePart(p);
+  for (const p of parts) {
+    p.res = resolvePart(p);
+    const o = !p.drums && partInst[p.key];
+    if (o) { p.auto = p.res; p.res = o.startsWith('grupo:') ? { group: o.slice(6) } : o.startsWith('perc:') ? { perc: o.slice(5) } : { inst: o }; p.user = o; }
+  }
   // Sin programa ni nombre reconocible: la pista más grave es el bajo, el resto marimba.
   const unknown = parts.filter((p) => !p.drums && !p.res);
   if (unknown.length) {
@@ -26,9 +31,9 @@ function buildParts(score) {
   return parts;
 }
 
-export function buildPerformance(score, bank, overrides) {
+export function buildPerformance(score, bank, overrides, partInst) {
   bank.resetRoundRobin();
-  const parts = buildParts(score);
+  const parts = buildParts(score, partInst);
   const beat = score.beat;
 
   // 1) Cada nota: instrumento, articulación y muestra (una sola vez, para que el round robin sea estable).
@@ -85,31 +90,9 @@ export function buildPerformance(score, bank, overrides) {
 
   // 3) Eventos de audio, con el panorama de la máquina que toca cada nota.
   const events = [];
-  const push = (r, pick, pan, family, extra = {}) => events.push({ t: r.n.t, dur: r.n.dur, vel: r.n.vel, pan, ...pick, send: sendOf(family), ...extra });
   for (const r of recs) {
     const m = r.machine ? machines.get(r.machine) : null;
-    const pan = m ? m.panOf(r.n.note) : panOf(r.inst);
-    if (r.inst === 'bateria') {
-      const v = r.voice, n = r.n;
-      if (v === 'kick') {
-        events.push({ t: n.t, key: 'drum:kick', vel: n.vel, pan });
-        const pk = bank.pick('percusion', 'bombo_orq', 60, n.vel * 0.6);
-        if (pk) push(r, pk, pan, 'percusion', { gainMul: 0.45 });
-      } else if (v === 'hatC' || v === 'hatO') {
-        events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
-      } else {
-        const piece = GM_DRUMS[n.note];
-        const pk = piece && bank.pick('percusion', piece, 60, n.vel);
-        if (pk) push(r, pk, pan, 'percusion');
-        else events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
-      }
-      if (v !== 'hatC' && v !== 'hatO') events.push({ t: n.t - windup(v), key: 'mech:hiss', vel: 0.25 + 0.25 * n.vel, pan });
-      continue;
-    }
-    if (r.pick) { push(r, r.pick, pan, bank.instrument(r.inst)?.family); continue; }
-    // Sin banco: respaldo sintético para marimba y bajo
-    if (r.inst === 'contrabajo' || r.inst === 'guitarra') events.push({ t: r.n.t, key: `bass:${r.n.note}`, vel: r.n.vel * (r.inst === 'guitarra' ? 0.7 : 1), pan });
-    else if (r.machine === 'marimba') events.push({ t: r.n.t, key: `mar:${r.n.note}`, vel: r.n.vel, pan });
+    events.push(...noteEvents(r, bank, m ? m.panOf(r.n.note) : panOf(r.inst)));
   }
 
   // Crujidos de madera cuando un carro hace un recorrido largo.
@@ -137,7 +120,7 @@ export function buildPerformance(score, bank, overrides) {
     else if (r.perc) what = bank.instrument('percusion')?.arts[r.perc]?.name || r.perc;
     else what = bank.instrument(r.inst)?.name || r.inst;
     const ms = [...new Set(recs.filter((x) => x.part === p && x.machine).map((x) => machines.get(x.machine)?.def.name))].filter(Boolean);
-    return { name: p.name || `Pista ${p.key}`, what, notes: p.notes.length, machines: ms };
+    return { key: p.key, name: p.name || `Pista ${p.key}`, what, notes: p.notes.length, machines: ms, drums: p.drums, user: p.user || null };
   });
 
   return {
@@ -146,4 +129,36 @@ export function buildPerformance(score, bank, overrides) {
     update(t) { for (const i of instruments) i.update(t); },
     animated() { return instruments.flatMap((i) => i.animated); },
   };
+}
+
+/**
+ * Eventos de audio de una nota ya resuelta (r: { n: {t, dur, vel, note}, inst, art, voice, pick,
+ * machine }). Lo usan la obra completa y el taller, que toca notas sueltas.
+ */
+export function noteEvents(r, bank, pan) {
+  const events = [];
+  const push = (pick, family, extra = {}) => events.push({ t: r.n.t, dur: r.n.dur, vel: r.n.vel, pan, ...pick, send: sendOf(family), ...extra });
+  const n = r.n;
+  if (r.inst === 'bateria') {
+    const v = r.voice;
+    if (v === 'kick') {
+      events.push({ t: n.t, key: 'drum:kick', vel: n.vel, pan });
+      const pk = bank.pick('percusion', 'bombo_orq', 60, n.vel * 0.6);
+      if (pk) push(pk, 'percusion', { gainMul: 0.45 });
+    } else if (v === 'hatC' || v === 'hatO') {
+      events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
+    } else {
+      const piece = GM_DRUMS[n.note];
+      const pk = piece && bank.pick('percusion', piece, 60, n.vel);
+      if (pk) push(pk, 'percusion');
+      else events.push({ t: n.t, key: `drum:${v}`, vel: n.vel, pan });
+    }
+    if (v !== 'hatC' && v !== 'hatO') events.push({ t: n.t - windup(v), key: 'mech:hiss', vel: 0.25 + 0.25 * n.vel, pan });
+    return events;
+  }
+  if (r.pick) { push(r.pick, bank.instrument(r.inst)?.family); return events; }
+  // Sin banco: respaldo sintético para marimba y bajo
+  if (r.inst === 'contrabajo' || r.inst === 'guitarra') events.push({ t: n.t, key: `bass:${n.note}`, vel: n.vel * (r.inst === 'guitarra' ? 0.7 : 1), pan });
+  else if (r.machine === 'marimba') events.push({ t: n.t, key: `mar:${n.note}`, vel: n.vel, pan });
+  return events;
 }
