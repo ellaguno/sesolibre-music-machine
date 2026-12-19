@@ -302,6 +302,17 @@ async function applyEscena(id) {
   localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 }
 $('escena').onchange = () => applyEscena($('escena').value);
+// Ocultar/mostrar los tres paneles (obra, cámara y reproductor) para ver sólo la escena
+const setLimpia = (on) => document.body.classList.toggle('limpia', on);
+$('ocultar').onclick = () => setLimpia(true);
+$('mostrar').onclick = () => setLimpia(false);
+addEventListener('keydown', (e) => {
+  if ((e.key === 'h' || e.key === 'H') && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) setLimpia(!document.body.classList.contains('limpia'));
+});
+stage.time = () => state.t;
+$('nieve').value = cfg.nieve || 'auto';
+stage.setSnow($('nieve').value);
+$('nieve').onchange = () => { cfg.nieve = $('nieve').value; stage.setSnow(cfg.nieve); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); };
 applyEscena(new URLSearchParams(location.search).get('escena') || cfg.escena || 'teatro');
 for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
 // Efectos: cambiar luces/láseres/intensidad rearma la obra en el mismo punto

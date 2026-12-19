@@ -47,6 +47,34 @@ function nearFade(cam, a, b, radiusAt, margin) {
   return clamp((d - r) / margin);
 }
 
+// Haz con aspecto de volumen: un MeshBasicMaterial (así viaja tal cual a Blender) al que se le
+// agrega en el shader: más denso en el eje que en los bordes, desvanecido hacia el piso, rayos
+// tenues a lo largo y polvo que flota. Se suma a lo que hay detrás (aditivo).
+function beamMaterial(name, color, opacity) {
+  const mat = new THREE.MeshBasicMaterial({ name, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = { value: 0 };
+    mat.userData.u = sh.uniforms;
+    sh.vertexShader = 'varying vec2 vB; varying vec3 vVP; varying vec3 vVN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vB = uv; vVP = mvPosition.xyz; vVN = normalize(normalMatrix * normal);`);
+    sh.fragmentShader = `varying vec2 vB; varying vec3 vVP; varying vec3 vVN; uniform float uTime;
+      float bh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float beam() {
+        float facing = abs(dot(normalize(vVN), normalize(-vVP)));
+        float core = pow(facing, 2.2);
+        float along = smoothstep(0.0, 0.3, vB.y) * (0.45 + 0.55 * vB.y);
+        float a = vB.x * 6.2831853;
+        float rays = 0.72 + 0.16 * sin(a * 7.0 + 1.3) + 0.12 * sin(a * 17.0 + vB.y * 3.0);
+        vec2 g = vec2(vB.x * 110.0, vB.y * 150.0 + uTime * 1.2);
+        vec2 c = fract(g) - 0.5;
+        float dust = step(0.975, bh(floor(g))) * smoothstep(0.35, 0.0, length(c)) * 2.0;
+        return core * along * (rays + dust);
+      }
+` + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n  diffuseColor.a *= beam();');
+  };
+  return mat;
+}
+
 export function attachEffects(perf, colors, opts = {}) {
   const o = { lights: true, lasers: true, intensity: 1, ...opts };
   const group = new THREE.Group();
@@ -106,11 +134,16 @@ export function attachEffects(perf, colors, opts = {}) {
       const from = new THREE.Vector3();
       head.updateMatrixWorld(true);
       aim.getWorldPosition(from);
-      const len = from.distanceTo(target) + 0.4;
+      // El haz llega hasta el piso (y = 0) siguiendo la dirección al foco de la máquina, con el
+      // mismo ángulo de apertura que antes tenía hasta el foco.
+      const d0 = from.distanceTo(target) + 0.4;
+      const len = from.distanceTo(target) * (from.y / Math.max(0.1, from.y - target.y));
+      const end = from.clone().add(target.clone().sub(from).normalize().multiplyScalar(len));
       // Las máquinas altas y abiertas (balines) piden un haz más angosto: si no, lo llena todo.
       const hz = m.def?.haze ?? 1;
-      const coneGeo = new THREE.ConeGeometry(0.55 * hz, len, 32, 1, true).translate(0, -len / 2, 0); // vértice en 0, base hacia -y
-      const hazeMat = new THREE.MeshBasicMaterial({ name: `Haz_${tag}`, color, transparent: true, opacity: 0.11 * o.intensity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const R0 = (0.55 * hz * len) / d0;
+      const coneGeo = new THREE.ConeGeometry(R0, len, 48, 8, true).translate(0, -len / 2, 0); // vértice en 0, base hacia -y
+      const hazeMat = beamMaterial(`Haz_${tag}`, color, 0.22 * o.intensity);
       const cone = mesh(coneGeo, hazeMat, `Efecto_haz_${tag}`);
       cone.castShadow = false; cone.receiveShadow = false;
       cone.renderOrder = 10;
@@ -138,7 +171,8 @@ export function attachEffects(perf, colors, opts = {}) {
           axis.set(1, 0, 0);
           aim.quaternion.copy(rest).multiply(sway.setFromAxisAngle(axis, a));
           const cam = fx.camera?.(t);
-          const f = nearFade(cam, from, target, (u) => 0.55 * hz * u * (0.25 + 0.75 * e) + 0.1, 1.2);
+          const f = nearFade(cam, from, end, (u) => R0 * u * (0.25 + 0.75 * e) + 0.1, 1.2);
+          if (hazeMat.userData.u) hazeMat.userData.u.uTime.value = t;
           const w = e > 0.01 ? (0.25 + 0.75 * e) * f : 0;
           cone.scale.set(w, 1, w);
           const ls = e > 0.02 ? 1 : 0; // la lente sólo brilla encendida

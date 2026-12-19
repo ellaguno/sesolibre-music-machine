@@ -21,6 +21,10 @@
     #info li em { color: #6b6863; font-style: normal; }
     #info { max-width: 340px; }
     #tools { top: 14px; right: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; width: 210px; }
+    #mostrar { position: fixed; top: 10px; right: 10px; z-index: 30; display: none; opacity: .45; padding: 4px 9px; }
+    #mostrar:hover { opacity: 1; }
+    body.limpia #info, body.limpia #tools, body.limpia #transport, body.limpia #hint { display: none !important; }
+    body.limpia #mostrar { display: block; }
     #tools label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
     .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
     .seg button { flex: 1; border-radius: 0; border: 0; }
@@ -80,7 +84,7 @@
     <ul id="insts"></ul>
   </div>
   <div id="tools" class="panel">
-    <label>Cámara</label>
+    <label style="display:flex;justify-content:space-between;align-items:center">Cámara<button id="ocultar" title="Ocultar los paneles (tecla H)" style="padding:2px 7px;font-size:13px;line-height:1">⤢</button></label>
     <div class="seg" id="camSeg"><button data-v="libre">Libre</button><button data-v="cine" class="on">Cine</button></div>
     <label>Obra demo</label>
     <select id="demoSel"></select>
@@ -105,6 +109,7 @@
     <label>Escenario</label>
     <select id="escena"></select>
     <p class="note" id="escenaNota" hidden>Foto panorámica (HDRI) de Poly Haven, CC0: ilumina las máquinas y se proyecta en el piso. Viaja a Blender al exportar.</p>
+    <div class="row"><span>Nieve</span><select id="nieve"><option value="auto">Automática (escenarios de invierno)</option><option value="si">Siempre</option><option value="no">Nunca</option></select></div>
     <div id="bgBlock">
     <label>Fondo</label>
     <select id="bgMode">
@@ -164,6 +169,7 @@
     <canvas id="edRoll"></canvas>
     <div class="note">Clic: seleccionar (Mayús suma) · arrastrar: mover · borde derecho: alargar · doble clic: nota nueva · recuadro: seleccionar varias · franja de abajo: fuerza · Supr, Ctrl+Z, Ctrl+A, Ctrl+C/V, flechas · rueda: subir/bajar, Mayús+rueda: tiempo, Ctrl+rueda: zoom, Alt+rueda: alto de fila</div>
   </div>
+  <button id="mostrar" title="Mostrar los paneles (tecla H)">☰</button>
   <div id="hint">Espacio: tocar/pausa · arrastra un .mid o una imagen aquí · clic en la partitura para saltar</div>
   <div id="transport" class="panel">
     <button id="play" title="Tocar (espacio)">▶</button>

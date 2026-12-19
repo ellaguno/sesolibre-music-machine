@@ -3,6 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js';
 import { materials, mesh, roundedBox } from './materials.js';
 import { escenario as escenarioDef } from './escenarios.js';
+import { createSnow } from './snow.js';
 
 // Tarima de las máquinas en los escenarios con HDRI: su cara superior queda en y = 0 y el piso
 // proyectado de la foto, TARIMA más abajo.
@@ -186,6 +187,7 @@ export function createStage(scene, renderer) {
     if (esc.tarima) { esc.tarima.removeFromParent(); esc.tarima = null; }
     if (esc.sombra) { esc.sombra.removeFromParent(); esc.sombra = null; }
     api.escenario = def;
+    refreshSnow();
     if (!tex) {
       floor.visible = true;
       scene.environment = stageEnv;
@@ -226,6 +228,20 @@ export function createStage(scene, renderer) {
     api.mode = 'escenario';
     return def;
   }
+  // ---------- Nieve: 'auto' (sólo en escenarios de invierno), 'si' o 'no'
+  let snow = null, snowMode = 'auto';
+  function refreshSnow() {
+    const want = snowMode === 'si' || (snowMode === 'auto' && !!esc.def.nieve);
+    const base = esc.def.hdri ? -TARIMA : 0;
+    if (snow && (!want || snow.base !== base)) { snow.dispose(); snow = null; }
+    if (want && !snow) {
+      snow = createSnow({ base, time: () => api.time() });
+      snow.base = base;
+      scene.add(snow.group);
+    }
+  }
+  function setSnow(mode) { snowMode = mode; refreshSnow(); }
+
   // Datos para Blender: qué HDRI, cómo proyectarlo y con qué intensidad
   function escenarioMeta() {
     const d = esc.def;
@@ -237,7 +253,7 @@ export function createStage(scene, renderer) {
   function setMode(mode) { setBackground({ mode: mode === 'ciclorama' ? 'estrellas' : 'color' }); }
   function setImage(img) { setBackground({ mode: 'imagen', image: img }); }
 
-  const api = { group, lights, floor, setMode, setImage, setBackground, setEscenario, escenarioMeta, hdrUrl: (d) => `${import.meta.env.BASE_URL}escenarios/${d.hdri}.hdr`, escenario: esc.def, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
+  const api = { group, lights, floor, setMode, setImage, setBackground, setEscenario, escenarioMeta, setSnow, snowMeta: () => snow?.meta() ?? null, time: () => 0, hdrUrl: (d) => `${import.meta.env.BASE_URL}escenarios/${d.hdri}.hdr`, escenario: esc.def, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
   return api;
 }
 

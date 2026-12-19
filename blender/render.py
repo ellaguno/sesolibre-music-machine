@@ -230,6 +230,46 @@ for mat in bpy.data.materials:
             if node.type == "EMISSION":
                 node.inputs["Strength"].default_value = 1.5 if mat.name.startswith("Haz_") else 8.0
 
+# Haces de luz con aspecto de volumen: brillan más en el eje que en los bordes (Layer Weight),
+# se desvanecen hacia el piso (coordenada Generated, 1 en la lente, 0 en el extremo) y suman
+# luz sin tapar lo que hay detrás.
+for mat in bpy.data.materials:
+    if not (mat.use_nodes and mat.name.startswith("Haz_")):
+        continue
+    col = (1, 1, 1, 1)
+    for node in mat.node_tree.nodes:
+        if node.type == "EMISSION" and not node.inputs["Color"].is_linked:
+            col = tuple(node.inputs["Color"].default_value)
+        elif node.type == "BSDF_PRINCIPLED" and not node.inputs["Base Color"].is_linked:
+            col = tuple(node.inputs["Base Color"].default_value)
+    nt_ = mat.node_tree; nt_.nodes.clear()
+    hout = nt_.nodes.new("ShaderNodeOutputMaterial")
+    add = nt_.nodes.new("ShaderNodeAddShader")
+    tr = nt_.nodes.new("ShaderNodeBsdfTransparent")
+    em = nt_.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = col
+    lw = nt_.nodes.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.5
+    core = nt_.nodes.new("ShaderNodeMath"); core.operation = "POWER"; core.inputs[1].default_value = 2.0
+    inv = nt_.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
+    nt_.links.new(lw.outputs["Facing"], inv.inputs[1]); nt_.links.new(inv.outputs[0], core.inputs[0])
+    tc = nt_.nodes.new("ShaderNodeTexCoord")
+    sep = nt_.nodes.new("ShaderNodeSeparateXYZ"); nt_.links.new(tc.outputs["Generated"], sep.inputs[0])
+    ramp = nt_.nodes.new("ShaderNodeMapRange"); ramp.interpolation_type = "SMOOTHSTEP"
+    ramp.inputs["From Min"].default_value = 0.0; ramp.inputs["From Max"].default_value = 0.75
+    nt_.links.new(sep.outputs["Z"], ramp.inputs["Value"])
+    mul = nt_.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"
+    nt_.links.new(core.outputs[0], mul.inputs[0]); nt_.links.new(ramp.outputs["Result"], mul.inputs[1])
+    st_ = nt_.nodes.new("ShaderNodeMath"); st_.operation = "MULTIPLY"; st_.inputs[1].default_value = 2.2
+    nt_.links.new(mul.outputs[0], st_.inputs[0]); nt_.links.new(st_.outputs[0], em.inputs["Strength"])
+    nt_.links.new(tr.outputs[0], add.inputs[0]); nt_.links.new(em.outputs[0], add.inputs[1])
+    nt_.links.new(add.outputs[0], hout.inputs["Surface"])
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    else:
+        mat.blend_method = "BLEND"
+    mat.use_backface_culling = False
+    if hasattr(mat, "shadow_method"):
+        mat.shadow_method = "NONE"
+
 # Resplandor (láseres, lentes): glare en el compositor
 if fx or (meta.get("fireworks") or {}).get("bursts") or any(m.name.startswith("Laser_") for m in bpy.data.materials):
     try:
@@ -434,6 +474,77 @@ if fw.get("bursts"):
         for fr, en in ((f0 - 1, 0), (f0, 40000 * b["strength"]), (f0 + 4, 9000 * b["strength"]), (f0 + 14, 0)):
             ld.energy = en; ld.keyframe_insert("energy", frame=fr)
     print(f"[render] fuegos artificiales: {len(fw['bursts'])} estallidos")
+
+# --- Nieve: los mismos copos del visor (meta.json → nieve), posiciones analíticas con GN ---
+#   z = base + alto·frac(p − t·v/alto);  x = x0 + a·sin(w·t + f);  y(three z) = z0 + a·cos(0.7·w·t + f)
+nv = meta.get("nieve")
+if nv and nv.get("n"):
+    g = bpy.data.node_groups.new("SMM_Nieve", "GeometryNodeTree")
+    g.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    g.interface.new_socket("Material", in_out="INPUT", socket_type="NodeSocketMaterial")
+    g.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    N, L = g.nodes, g.links
+    gi, go = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+
+    def nattr(name):
+        n = N.new("GeometryNodeInputNamedAttribute"); n.data_type = "FLOAT"
+        n.inputs["Name"].default_value = name
+        return n.outputs["Attribute"]
+
+    def nm(op, a, b=None):
+        n = N.new("ShaderNodeMath"); n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    stn = N.new("GeometryNodeInputSceneTime")
+    t = nm("DIVIDE", nm("SUBTRACT", stn.outputs["Frame"], float(first)), float(meta["fps"]))
+    sep = N.new("ShaderNodeSeparateXYZ"); L.new(N.new("GeometryNodeInputPosition").outputs[0], sep.inputs[0])
+    A, W, F = nattr("a"), nattr("w"), nattr("f")
+    alto = float(nv["alto"])
+    x = nm("ADD", sep.outputs["X"], nm("MULTIPLY", A, nm("SINE", nm("ADD", nm("MULTIPLY", W, t), F))))
+    y = nm("SUBTRACT", sep.outputs["Y"], nm("MULTIPLY", A, nm("COSINE", nm("ADD", nm("MULTIPLY", nm("MULTIPLY", W, 0.7), t), F))))
+    z = nm("ADD", float(nv["base"]), nm("MULTIPLY", alto, nm("FRACT", nm("SUBTRACT", nattr("p"), nm("DIVIDE", nm("MULTIPLY", t, nattr("v")), alto)))))
+    cmb = N.new("ShaderNodeCombineXYZ")
+    for c, v in (("X", x), ("Y", y), ("Z", z)): L.new(v, cmb.inputs[c])
+    sp = N.new("GeometryNodeSetPosition")
+    L.new(gi.outputs["Geometry"], sp.inputs["Geometry"]); L.new(cmb.outputs[0], sp.inputs["Position"])
+    ico = N.new("GeometryNodeMeshIcoSphere"); ico.inputs["Subdivisions"].default_value = 1
+    ico.inputs["Radius"].default_value = 0.012
+    smat = N.new("GeometryNodeSetMaterial")
+    L.new(ico.outputs["Mesh"], smat.inputs["Geometry"]); L.new(gi.outputs["Material"], smat.inputs["Material"])
+    iop = N.new("GeometryNodeInstanceOnPoints")
+    L.new(sp.outputs[0], iop.inputs["Points"]); L.new(smat.outputs[0], iop.inputs["Instance"])
+    esc_ = N.new("ShaderNodeCombineXYZ")
+    sz = nm("ADD", 1.0, nm("MULTIPLY", nattr("grande"), 0.8))
+    for c in ("X", "Y", "Z"): L.new(sz, esc_.inputs[c])
+    L.new(esc_.outputs[0], iop.inputs["Scale"])
+    L.new(iop.outputs[0], go.inputs["Geometry"])
+
+    mat = bpy.data.materials.new("Nieve"); mat.use_nodes = True
+    mt = mat.node_tree; mt.nodes.clear()
+    o = mt.nodes.new("ShaderNodeOutputMaterial")
+    bs = mt.nodes.new("ShaderNodeBsdfPrincipled")
+    bs.inputs["Base Color"].default_value = (0.93, 0.95, 1.0, 1)
+    bs.inputs["Roughness"].default_value = 0.6
+    bs.inputs["Emission Color"].default_value = (0.9, 0.93, 1.0, 1)
+    bs.inputs["Emission Strength"].default_value = 0.8
+    mt.links.new(bs.outputs[0], o.inputs["Surface"])
+
+    # three (x, y, z) → Blender (x, −z, y); la altura la calcula el nodo
+    verts = [(nv["x"][i], -nv["z"][i], 0.0) for i in range(nv["n"])]
+    me = bpy.data.meshes.new("Nieve"); me.from_pydata(verts, [], [])
+    for name in ("p", "v", "a", "w", "f", "grande"):
+        at = me.attributes.new(name, "FLOAT", "POINT"); at.data.foreach_set("value", [float(v) for v in nv[name]])
+    ob = bpy.data.objects.new("Nieve", me)
+    scene.collection.objects.link(ob)
+    mod = ob.modifiers.new("Nieve", "NODES"); mod.node_group = g
+    mid = next(it.identifier for it in g.interface.items_tree if getattr(it, "in_out", "") == "INPUT" and it.name == "Material")
+    mod[mid] = mat
+    if hasattr(ob, "visible_shadow"): ob.visible_shadow = False
+    print(f"[render] nieve: {nv['n']} copos")
 
 # --- Motor y calidad ---
 w, h = (int(x) for x in args.res.lower().split("x"))
