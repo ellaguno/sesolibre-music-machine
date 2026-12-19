@@ -72,6 +72,9 @@ function orquestar(pieza) {
       for (const n of V.B) add('bajo', n, off, dyn(n, off, 0.7), -12);
       for (const n of V.S) add('marimba', n, off, dyn(n, off, 0.55), 12);
     }
+    // Campanitas (la máquina de balines): acentos en las notas largas de la primera estrofa
+    // y la melodía completa, dos octavas arriba, en la última.
+    for (const n of V.S) if (full || (e === 0 && n.len >= 1)) add('campanitas', n, off, dyn(n, off, full ? 0.62 : 0.5), 24);
     if (full) {
       // El teclado acompaña con las cuatro voces y el mirlo canta en las cadencias.
       for (const v of ['S', 'A', 'T', 'B']) for (const n of V[v]) add('piano', n, off, dyn(n, off, 0.42));
@@ -90,6 +93,7 @@ function orquestar(pieza) {
       { name: 'Contrabajo', ch: 4, program: 43, notes: T.bajo ?? [] },
       { name: 'Marimba', ch: 5, program: 12, notes: T.marimba ?? [] },
       { name: 'Teclado', ch: 6, program: 0, notes: T.piano },
+      { name: 'Campanitas', ch: 8, program: 9, notes: T.campanitas ?? [] },
       { name: 'Mirlo', ch: 7, program: 123, notes: T.mirlo ?? [] },
     ].filter((t) => t.notes.length),
   });

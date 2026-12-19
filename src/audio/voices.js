@@ -161,6 +161,20 @@ function hiss(sr) {
   return normalize(out, 0.25);
 }
 
+function clic(sr) {
+  // Balín cayendo en el canal de retorno: chasquido metálico corto (modos de una esfera de acero).
+  const len = Math.floor(sr * 0.08), out = new Float32Array(len);
+  const r = rng(31), hp = biquad('hp', 2500, 0.7, sr);
+  const modes = [[3150, 0.012, 1], [5730, 0.008, 0.6], [8420, 0.005, 0.4]];
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    let v = hp(r()) * Math.exp(-t / 0.002) * 0.6;
+    for (const [f, d, a] of modes) v += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / d);
+    out[i] = v;
+  }
+  return normalize(out, 0.3);
+}
+
 const cache = new Map();
 export function voiceData(key, sr) {
   const ck = `${key}@${sr}`;
@@ -170,7 +184,7 @@ export function voiceData(key, sr) {
   if (kind === 'mar') d = marimba(+arg, sr);
   else if (kind === 'bass') d = pluckedBass(+arg, sr);
   else if (kind === 'drum') d = drum(arg, sr);
-  else if (kind === 'mech') d = hiss(sr);
+  else if (kind === 'mech') d = arg === 'clic' ? clic(sr) : hiss(sr);
   else d = new Float32Array(1);
   cache.set(ck, d);
   return d;

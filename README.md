@@ -14,6 +14,7 @@ Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene d
 | ![Platillo con surcos de torno y martillado](docs/img/platillo.jpg) | ![Render en Blender: The First Noel](docs/img/blender-primera-noel.jpg) |
 | *Platillo con surcos de torno y martillado* | *Render en Blender (EEVEE): The First Noel* |
 | ![Render en Blender: La fragua](docs/img/blender-fragua.jpg) | ![Render en Blender: fuegos artificiales, láseres y focos](docs/img/blender-fuegos.jpg) |
+| ![Máquina de balines: cañones neumáticos, barras colgantes y elevador (visor)](docs/img/balines.jpg) | ![Render en Blender: máquina de balines](docs/img/blender-balines.jpg) |
 | *Render en Blender: La fragua, maderas procedurales* | *Render en Blender: fuegos artificiales, láseres y focos* |
 
 ## Uso rápido
@@ -117,7 +118,8 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 
 | Máquina | Mecánica | Sonido |
 |---|---|---|
-| Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Marimba, xilófono, vibráfono o glockenspiel reales |
+| Máquina de balines | Barras de acero (latón las alteradas) colgadas de una viga; un cañón neumático por barra dispara un balín que vuela en parábola y la golpea justo en la nota. El balín rebota, cae al canal inclinado, rueda hasta el elevador de aire, sube por un tubo de vidrio y vuelve a la tolva | Glockenspiel, vibráfono o campanas reales; soplo de cada disparo y chasquido del balín al caer en el canal |
+| Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Marimba o xilófono reales |
 | Bajo de riel | Carro con banda y poleas que viaja a la cuerda, se inclina por inercia y pulsa | Contrabajo pizzicato real y crujidos en los saltos largos |
 | Batería de pistones | Pistones neumáticos (bombo, caja, toms), brazos para hihat y platillo | Caja, toms, platillo y pandero reales; bombo y hi-hat sintéticos; siseo neumático antes de cada golpe |
 | Telar de arcos | Una cuerda por nota en un arpa acostada; arco mecánico que se apoya y frota (trémolo = vaivén rápido), dedo de latón para el pizzicato | Violines, violas y chelos (sus, stac, trem, pizz) |
@@ -133,7 +135,7 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 
 Cada máquina se puede rehacer en Blender sin programar: **Rigs base para artistas** escribe `rigs/<máquina>.glb`, se edita con el panel de `blender/rig_kit.py` y se exporta a `public/maquinas/<máquina>.glb`, que el visor usa en lugar del modelo procedural. Guía completa: [docs/RIGS.md](docs/RIGS.md).
 
-`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). También orquesta cuatro villancicos de dominio público del Mutopia Project (`tools/orquestar-villancicos.js`, créditos en [public/obras/villancicos/LEEME.md](public/obras/villancicos/LEEME.md)): separa las cuatro voces corales, las reparte entre violín, flauta, corno, chelo, contrabajo, marimba, teclado y mirlo, y toca dos estrofas, la segunda con todo el conjunto. En el visor se eligen en **Obra demo**, o con `?demo=fragua`, `?demo=primera-noel`, `?demo=villancico-willis`, `?demo=nuz-my-dzis` o `?demo=kontakion` en la dirección.
+`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). También orquesta cuatro villancicos de dominio público del Mutopia Project (`tools/orquestar-villancicos.js`, créditos en [public/obras/villancicos/LEEME.md](public/obras/villancicos/LEEME.md)): separa las cuatro voces corales, las reparte entre violín, flauta, corno, chelo, contrabajo, marimba, teclado, campanitas (glockenspiel, para la máquina de balines) y mirlo, y toca dos estrofas, la segunda con todo el conjunto. En el visor se eligen en **Obra demo**, o con `?demo=fragua`, `?demo=primera-noel`, `?demo=villancico-willis`, `?demo=nuz-my-dzis` o `?demo=kontakion` en la dirección.
 
 Las máquinas se acomodan solas en filas según las que use cada obra (`layoutMachines` en `src/machines/index.js`).
 
@@ -148,8 +150,8 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 ## Próximos pasos
 
-- Escenario: HDRI en el visor, escenas 3D de fondo y efectos (balines, agua).
+- Escenario: HDRI en el visor, escenas 3D de fondo y efectos de agua.
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
-- Máquinas para arpa y percusión orquestal (timbales, campanas).
+- Máquinas para arpa y percusión orquestal (timbales).
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.

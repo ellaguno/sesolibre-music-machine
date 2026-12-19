@@ -10,9 +10,10 @@ import { pajaro } from './pajaro.js';
 import { piano } from './piano.js';
 import { violin, chelo } from './arco.js';
 import { guitarra } from './guitarra.js';
+import { balines } from './balines.js';
 
 // Orden = prioridad: la primera máquina que acepta un instrumento se lo queda.
-export const MACHINES = [marimba, railbass, pistondrums, piano, violin, chelo, guitarra, cuerdas, metales, maderas, pajaro];
+export const MACHINES = [balines, marimba, railbass, pistondrums, piano, violin, chelo, guitarra, cuerdas, metales, maderas, pajaro];
 
 export const accepts = (def, inst) => (typeof def.accepts === 'function' ? def.accepts(inst) : def.accepts.includes(inst));
 export const machineFor = (inst) => MACHINES.find((d) => accepts(d, inst)) || null;

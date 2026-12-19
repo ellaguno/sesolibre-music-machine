@@ -38,7 +38,12 @@ export function createTaller({ scene, camera, controls, bank, player, getOverrid
     return out;
   }
   function restore() { for (const [o, p, q, s] of S.rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); } }
-  function rebuildRig() { restore(); S.rig = new RigMachine(S.group, S.notes, S.def); }
+  function rebuildRig() {
+    for (const o of S.rig?.extra?.animated || []) o.removeFromParent();
+    restore();
+    S.rig = new RigMachine(S.group, S.notes, S.def);
+    if (S.def.attach) S.rig.attachExtra(S.def.attach(S.rig));
+  }
 
   function open(id) {
     clearTimers();
@@ -92,7 +97,7 @@ export function createTaller({ scene, camera, controls, bank, player, getOverrid
   function play(note, vel = Number($('tVel').value)) {
     if (!S.def || note < S.lo || note > S.hi) return;
     const drums = S.inst === 'bateria';
-    const lead = drums ? 0.3 : 0.12;
+    const lead = S.def.lead ?? (drums ? 0.3 : 0.12);
     const t = now() + lead;
     const dur = S.art === 'sus' || S.art === 'trem' ? 1.2 : 0.5;
     const voice = drums ? drumVoice(note) : undefined;
@@ -105,6 +110,8 @@ export function createTaller({ scene, camera, controls, bank, player, getOverrid
     S.notes.push({ t, dur, vel, note, inst: S.inst, art: S.art, voice, soundDur: r.soundDur });
     S.notes = S.notes.filter((n) => n.t > t - 15);
     rebuildRig();
+    // Sonidos propios de la máquina para esta nota (el disparo y la caída del balín)
+    for (const ev of S.rig.extra?.events || []) if (ev.at === t) player.playAt({ ...ev, pan: S.rig.panOf(note) }, ev.t);
     S.lit.set(note, t + Math.max(0.25, Math.min(dur, 0.6)));
   }
 

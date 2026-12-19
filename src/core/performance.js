@@ -79,6 +79,7 @@ export function buildPerformance(score, bank, overrides, partInst) {
     root.add(group);
     const m = new RigMachine(group, notes, def);
     m.fromArtist = !!overrides?.get(def.id);
+    if (def.attach) m.attachExtra(def.attach(m));
     instruments.push(m);
     machines.set(def.id, m);
   }
@@ -94,6 +95,9 @@ export function buildPerformance(score, bank, overrides, partInst) {
     const m = r.machine ? machines.get(r.machine) : null;
     events.push(...noteEvents(r, bank, m ? m.panOf(r.n.note) : panOf(r.inst)));
   }
+
+  // Sonidos propios de las piezas extra (lanzamiento y caída de los balines).
+  for (const m of instruments) for (const e of m.extra?.events || []) events.push({ ...e, pan: m.panOf(e.note) });
 
   // Crujidos de madera cuando un carro hace un recorrido largo.
   if (bank.has('mecanica', 'crujido')) {

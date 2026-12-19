@@ -78,6 +78,7 @@ El programa se encarga del tiempo.
 | `smm_canal` | `rot_x` | Qué se mueve: `loc_x/y/z` (metros), `rot_x/y/z` (grados), `escala`, `escala_x`, `escala_xy`… |
 | `smm_notas` | `60`, `48-72`, `36,38` | Notas MIDI a las que responde. `*` o vacío = todas. |
 | `smm_voces` | `pizz`, `kick,hatO`, `flauta` | Filtro extra: articulación (`sus`, `stac`, `pizz`, `trem`), pieza de batería (`kick`, `snare`, `hatC`, `hatO`, `crash`, `tomL`, `tomH`) o instrumento (`flauta`, `oboe`…). |
+| `smm_adelanto` | `0.5` | Segundos que la pieza se adelanta a la nota. Sirve para lo que actúa antes de que suene, como el cañón de la máquina de balines, que dispara medio segundo antes del golpe. |
 
 **Si una nota no tiene pieza,** la máquina la acerca por octavas a la nota más próxima que sí tenga.
 Así, una marimba de 2 octavas puede tocar una pieza escrita para 4.
@@ -104,8 +105,21 @@ Todas las propiedades llevan el prefijo `smm_` (`smm_reposo`, `smm_carga`…).
 
 | Propiedad | Significado |
 |---|---|
-| `smm_maquina` | Identificador (`marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
+| `smm_maquina` | Identificador (`balines`, `marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
 | `smm_acepta` | Solo informativo: qué instrumentos le asigna el programa. |
+
+### Máquina de balines
+
+Los balines no son una pieza con un solo canal. Cada uno sigue una trayectoria completa: vuelo, rebote, canal, elevador y tolva. Por eso el programa los crea y los anima por su cuenta a partir de objetos vacíos con nombre fijo. Si el modelo de un artista los tiene, los balines funcionan igual:
+
+| Objeto | Dónde va |
+|---|---|
+| `Balines_boca_<nota>` | Boca del cañón de esa nota: desde ahí sale el balín. |
+| `Balines_impacto_<nota>` | Punto de la barra donde pega el balín (el centro del balín al tocarla). |
+| `Balines_canal_a`, `Balines_canal_b` | Principio (alto) y final (bajo) del canal por donde rueda el balín. |
+| `Balines_elevador_a`, `Balines_elevador_b` | Pie y tope del tubo del elevador. |
+
+El tiempo de vuelo sale de la altura entre la boca y el impacto. Al exportar, los balines van como `Balines_bola_0…N`, ya horneados.
 
 ## Hacer una pieza nueva
 

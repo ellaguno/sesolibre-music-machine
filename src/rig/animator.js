@@ -131,7 +131,7 @@ export class RigMachine {
       const f = noteFilter(p.notas);
       const hits = this.notes
         .filter((n) => f.test(n.note) && (!p.voces || p.voces.includes(n.voice) || p.voces.includes(n.art) || p.voces.includes(n.inst)))
-        .map((n) => ({ t: n.t, vel: n.vel, dur: n.soundDur ?? n.dur, note: n.note, art: n.art, voice: n.voice }))
+        .map((n) => ({ t: n.t - (p.adelanto ?? 0), vel: n.vel, dur: n.soundDur ?? n.dur, note: n.note, art: n.art, voice: n.voice }))
         .sort((a, b) => a.t - b.t);
       const a = {
         node, p, hits, times: hits.map((h) => h.t), maxDur: hits.reduce((m, h) => Math.max(m, h.dur), 0),
@@ -149,7 +149,15 @@ export class RigMachine {
     this.h = 1 / 60;
   }
 
+  // Piezas extra que no son un solo canal (los balines en vuelo): las crea la definición de la máquina.
+  attachExtra(x) {
+    if (!x) return;
+    this.extra = x;
+    this.animated = [...this.animated, ...x.animated];
+  }
+
   update(t) {
+    this.extra?.update(t);
     for (const a of this.acts) {
       let v;
       if (a.p.accion === 'seguir') {

@@ -107,7 +107,9 @@ export function attachEffects(perf, colors, opts = {}) {
       head.updateMatrixWorld(true);
       aim.getWorldPosition(from);
       const len = from.distanceTo(target) + 0.4;
-      const coneGeo = new THREE.ConeGeometry(0.55, len, 32, 1, true).translate(0, -len / 2, 0); // vértice en 0, base hacia -y
+      // Las máquinas altas y abiertas (balines) piden un haz más angosto: si no, lo llena todo.
+      const hz = m.def?.haze ?? 1;
+      const coneGeo = new THREE.ConeGeometry(0.55 * hz, len, 32, 1, true).translate(0, -len / 2, 0); // vértice en 0, base hacia -y
       const hazeMat = new THREE.MeshBasicMaterial({ name: `Haz_${tag}`, color, transparent: true, opacity: 0.11 * o.intensity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
       const cone = mesh(coneGeo, hazeMat, `Efecto_haz_${tag}`);
       cone.castShadow = false; cone.receiveShadow = false;
@@ -136,7 +138,7 @@ export function attachEffects(perf, colors, opts = {}) {
           axis.set(1, 0, 0);
           aim.quaternion.copy(rest).multiply(sway.setFromAxisAngle(axis, a));
           const cam = fx.camera?.(t);
-          const f = nearFade(cam, from, target, (u) => 0.55 * u * (0.25 + 0.75 * e) + 0.1, 1.2);
+          const f = nearFade(cam, from, target, (u) => 0.55 * hz * u * (0.25 + 0.75 * e) + 0.1, 1.2);
           const w = e > 0.01 ? (0.25 + 0.75 * e) * f : 0;
           cone.scale.set(w, 1, w);
           const ls = e > 0.02 ? 1 : 0; // la lente sólo brilla encendida
