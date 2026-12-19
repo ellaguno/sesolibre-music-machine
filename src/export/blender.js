@@ -107,6 +107,14 @@ export async function exportForBlender({ perf, bank, cine, stage, project, curre
     videoName = 'fondo' + (bgc.videoFile.name.match(/\.\w+$/)?.[0] || '.mp4');
     await save(project, videoName, bgc.videoFile, bgc.videoFile.type || 'video/mp4');
   }
+  // Escenario con HDRI: va el archivo, para que Blender ilumine y proyecte la misma foto
+  const esc = stage.escenarioMeta?.();
+  let escCred = null;
+  if (esc) {
+    onProgress?.('Copiando el escenario…');
+    await save(project, esc.hdri, await (await fetch(stage.hdrUrl(stage.escenario))).blob(), 'image/vnd.radiance');
+    try { escCred = (await (await fetch(`${import.meta.env.BASE_URL}escenarios/creditos.json`)).json()).find((c) => `${c.id}.hdr` === esc.hdri); } catch { /* sin créditos */ }
+  }
   const glbPath = await save(project, 'escena.glb', glb, 'model/gltf-binary');
 
   onProgress?.('Renderizando audio…');
@@ -117,6 +125,7 @@ export async function exportForBlender({ perf, bank, cine, stage, project, curre
     project, fps: FPS, frames, duration: perf.duration, bpm: perf.score.bpm,
     camera: cam.name, stage: stage.mode,
     background: { mode: bgc.mode, color: bgc.color, video: videoName },
+    escenario: esc,
     effects: perf.effects ? { lights: perf.effects.lights(FPS, frames) } : null,
     fireworks: perf.fireworks ? perf.fireworks.meta() : null,
     instruments: perf.instruments.map((i) => ({ name: i.name, kind: i.kind, notes: i.notes.length, focus: i.focus.toArray() })),
@@ -128,6 +137,7 @@ export async function exportForBlender({ perf, bank, cine, stage, project, curre
   await save(project, 'meta.json', JSON.stringify(meta), 'application/json');
   // Texto listo para la descripción del video (las licencias CC-BY exigen crédito).
   const lines = [`Sonidos de "${project}":`, ...meta.credits.map((c) => `- ${c.name}, de ${c.author} (${c.license}) ${c.url}`)];
+  if (escCred) lines.push('', 'Escenario:', `- ${escCred.nombre}, de ${escCred.autores.join(', ')} (CC0, Poly Haven) ${escCred.url}`);
   await save(project, 'creditos.txt', lines.join('\n') + '\n', 'text/plain');
   if (pending.length) await downloadZip(project);
   return { glbPath, frames, dir: /^descargado/.test(glbPath) ? null : glbPath.replace(/[\\/][^\\/]+$/, '') };

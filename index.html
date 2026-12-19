@@ -102,6 +102,10 @@
   </div>
   <div id="config" class="panel" hidden>
     <div class="head"><b>Configuración</b><button id="closeConfig" title="Cerrar">✕</button></div>
+    <label>Escenario</label>
+    <select id="escena"></select>
+    <p class="note" id="escenaNota" hidden>Foto panorámica (HDRI) de Poly Haven, CC0: ilumina las máquinas y se proyecta en el piso. Viaja a Blender al exportar.</p>
+    <div id="bgBlock">
     <label>Fondo</label>
     <select id="bgMode">
       <option value="color">Color sólido</option>
@@ -116,6 +120,7 @@
     <div class="row" data-for="imagen"><button id="pickImg">Elegir imagen…</button><em id="imgName"></em></div>
     <div class="row" data-for="video"><button id="pickVideo">Elegir video…</button><em id="videoName"></em></div>
     <p class="note" data-for="imagen video">Se proyecta en una pantalla cilíndrica detrás de las máquinas. El video sigue a la música; al exportar, Blender recibe el archivo original.</p>
+    </div>
     <label>Efectos</label>
     <div class="row"><span>Luces sobre las máquinas</span><input type="checkbox" id="fxLights" checked /></div>
     <div class="row"><span>Láseres</span><input type="checkbox" id="fxLasers" checked /></div>

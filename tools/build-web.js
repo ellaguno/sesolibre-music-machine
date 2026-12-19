@@ -14,6 +14,10 @@ if (!existsSync(join(root, 'public/banco/banco.json'))) {
   console.warn('Aviso: no hay banco de sonidos (public/banco). La versión web sonará con sonido sintético.\n' +
     '       Para incluirlo: python3 tools/build_bank.py');
 }
+if (!existsSync(join(root, 'public/escenarios/creditos.json'))) {
+  console.warn('Aviso: no hay escenarios HDRI (public/escenarios). Sólo estará el teatro oscuro.\n' +
+    '       Para incluirlos: npm run escenarios');
+}
 rmSync(out, { recursive: true, force: true });
 execFileSync('npx', ['vite', 'build', '--base', './', '--outDir', out, '--emptyOutDir'], { cwd: root, stdio: 'inherit' });
 // Lista de modelos de artista (public/maquinas/<id>.glb) para que el visor sólo pida esos

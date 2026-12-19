@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { materials, mesh } from './materials.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js';
+import { materials, mesh, roundedBox } from './materials.js';
+import { escenario as escenarioDef } from './escenarios.js';
+
+// Tarima de las máquinas en los escenarios con HDRI: su cara superior queda en y = 0 y el piso
+// proyectado de la foto, TARIMA más abajo.
+export const TARIMA = 0.28;
 
 // Escenario: piso, iluminación y fondo intercambiable.
 // Modos: 'vacio' (piso negro pulido) y 'ciclorama' (pantalla cilíndrica con una imagen).
@@ -10,7 +17,8 @@ export function createStage(scene, renderer) {
   scene.add(group);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(stageEnvironment(), 0.02).texture;
+  const stageEnv = pmrem.fromScene(stageEnvironment(), 0.02).texture;
+  scene.environment = stageEnv;
   scene.environmentIntensity = 1;
   scene.background = new THREE.Color(0x050608);
   scene.fog = new THREE.Fog(0x050608, 12, 30);
@@ -38,6 +46,7 @@ export function createStage(scene, renderer) {
   lights.add(rim, rim.target);
   const fill = new THREE.HemisphereLight(0x9fb3c8, 0x2a2018, 0.9);
   lights.add(fill);
+  const baseI = [key, rim, fill].map((l) => [l, l.intensity]);
 
   // Ciclorama
   let cyc = null;
@@ -96,6 +105,7 @@ export function createStage(scene, renderer) {
   const bg = { mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830' };
   function setBackground(cfg) {
     Object.assign(bg, cfg);
+    if (esc.def.hdri) return; // un escenario con HDRI manda sobre el fondo
     if (bg.mode !== 'video' && bg.video) bg.video.pause();
     const c = new THREE.Color(bg.color);
     scene.background = c;
@@ -145,11 +155,89 @@ export function createStage(scene, renderer) {
     return new Promise((res) => { v.addEventListener('seeked', res, { once: true }); v.currentTime = t % v.duration; });
   }
 
+  // ---------- Escenarios con HDRI (ver escenarios.js)
+  const esc = { def: escenarioDef('teatro'), sky: null, tex: new Map(), tarima: null, sombra: null };
+  const hdr = new HDRLoader();
+  function loadHdr(id) {
+    if (!esc.tex.has(id)) {
+      esc.tex.set(id, hdr.loadAsync(`${import.meta.env.BASE_URL}escenarios/${id}.hdr`).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; return t; }));
+    }
+    return esc.tex.get(id);
+  }
+  function buildTarima(kind) {
+    const g = new THREE.Group();
+    g.name = 'Escenario_tarima';
+    const top = kind === 'metal' ? M.darkSteel : M.rosewood;
+    const deck = mesh(roundedBox(11.5, TARIMA, 9, 0.5), top, 'Tarima');
+    deck.position.set(0, -TARIMA / 2, -0.7);
+    const step = mesh(roundedBox(12.3, TARIMA / 2, 9.8, 0.6), M.darkSteel, 'Tarima_escalon');
+    step.position.set(0, -TARIMA * 0.75, -0.7);
+    const trim = mesh(roundedBox(11.62, 0.03, 9.12, 0.52), M.brass, 'Tarima_filo');
+    trim.position.set(0, -0.03, -0.7);
+    for (const m of [deck, step, trim]) { m.castShadow = false; g.add(m); }
+    return g;
+  }
+  /** Cambia de escenario. Devuelve una promesa (el HDRI se baja la primera vez). */
+  async function setEscenario(id) {
+    const def = escenarioDef(id);
+    const tex = def.hdri ? await loadHdr(def.hdri) : null;
+    esc.def = def;
+    if (esc.sky) { esc.sky.removeFromParent(); esc.sky.geometry.dispose(); esc.sky.material.dispose(); esc.sky = null; }
+    if (esc.tarima) { esc.tarima.removeFromParent(); esc.tarima = null; }
+    if (esc.sombra) { esc.sombra.removeFromParent(); esc.sombra = null; }
+    api.escenario = def;
+    if (!tex) {
+      floor.visible = true;
+      scene.environment = stageEnv;
+      scene.environmentIntensity = 1;
+      scene.environmentRotation.set(0, 0, 0);
+      for (const [l, i] of baseI) l.intensity = i;
+      setBackground({});
+      return def;
+    }
+    floor.visible = false;
+    if (cyc) cyc.visible = false;
+    const rot = THREE.MathUtils.degToRad(def.giro || 0);
+    const sky = new GroundedSkybox(tex, def.altura, def.radio, 96);
+    sky.name = 'Escenario_cupula';
+    sky.position.y = def.altura - TARIMA - 0.01;
+    sky.rotation.y = rot;
+    sky.material.color.setScalar(def.fondo ?? 1);
+    sky.material.fog = false;
+    sky.userData.noExport = true;
+    scene.add(sky);
+    esc.sky = sky;
+    scene.background = null;
+    scene.environment = tex;
+    scene.environmentIntensity = def.luz ?? 1;
+    scene.environmentRotation.set(0, rot, 0);
+    scene.fog.near = 500; scene.fog.far = 1000;
+    for (const [l, i] of baseI) l.intensity = i * (def.focos ?? 1);
+    if (def.tarima) { esc.tarima = buildTarima(def.tarima); group.add(esc.tarima); }
+    // Sombras de la tarima y las máquinas sobre el piso de la foto
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.ShadowMaterial({ opacity: 0.45 }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = -TARIMA + 0.002;
+    sh.receiveShadow = true;
+    sh.name = 'Escenario_sombra';
+    sh.userData.noExport = true;
+    scene.add(sh);
+    esc.sombra = sh;
+    api.mode = 'escenario';
+    return def;
+  }
+  // Datos para Blender: qué HDRI, cómo proyectarlo y con qué intensidad
+  function escenarioMeta() {
+    const d = esc.def;
+    if (!d.hdri) return null;
+    return { id: d.id, nombre: d.nombre, hdri: `${d.hdri}.hdr`, altura: d.altura, radio: d.radio, giro: d.giro || 0, luz: d.luz ?? 1, fondo: d.fondo ?? 1, focos: d.focos ?? 1, piso: -TARIMA };
+  }
+
   // Compatibilidad con los botones anteriores
   function setMode(mode) { setBackground({ mode: mode === 'ciclorama' ? 'estrellas' : 'color' }); }
   function setImage(img) { setBackground({ mode: 'imagen', image: img }); }
 
-  const api = { group, lights, floor, setMode, setImage, setBackground, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
+  const api = { group, lights, floor, setMode, setImage, setBackground, setEscenario, escenarioMeta, hdrUrl: (d) => `${import.meta.env.BASE_URL}escenarios/${d.hdri}.hdr`, escenario: esc.def, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
   return api;
 }
 

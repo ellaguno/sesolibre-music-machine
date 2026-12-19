@@ -12,6 +12,7 @@ import { exportRigs } from './export/rigs.js';
 import { createTaller } from './taller.js';
 import { createEditor } from './editor.js';
 import { attachEffects } from './scene/effects.js';
+import { ESCENARIOS } from './scene/escenarios.js';
 import { attachFireworks } from './scene/fireworks.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -285,6 +286,23 @@ $('exposure').oninput = setExposure;
 setExposure();
 applyBg({ mode: cfg.mode });
 $('bgMode').onchange = () => applyBg();
+// Escenario: teatro (con el fondo de arriba) o una foto HDRI de Poly Haven
+$('escena').innerHTML = ESCENARIOS.map((e) => `<option value="${e.id}">${e.nombre}</option>`).join('');
+async function applyEscena(id) {
+  $('escena').value = id;
+  $('escena').disabled = true;
+  try { await stage.setEscenario(id); }
+  catch (e) { console.warn('No se pudo cargar el escenario', e); status("No se pudo cargar el escenario (¿falta npm run escenarios?)"); await stage.setEscenario('teatro'); id = 'teatro'; $('escena').value = id; }
+  $('escena').disabled = false;
+  const hdri = !!stage.escenario.hdri;
+  $('bgBlock').hidden = hdri;
+  $('escenaNota').hidden = !hdri;
+  if (!hdri) applyBg({ mode: stage.background.mode });
+  cfg.escena = id;
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+}
+$('escena').onchange = () => applyEscena($('escena').value);
+applyEscena(new URLSearchParams(location.search).get('escena') || cfg.escena || 'teatro');
 for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
 // Efectos: cambiar luces/láseres/intensidad rearma la obra en el mismo punto
 $('fxLights').checked = cfg.fxLights; $('fxLasers').checked = cfg.fxLasers; $('fxFireworks').checked = cfg.fxFireworks; $('fxDensity').value = cfg.fxDensity; $('fxIntensity').value = cfg.fxIntensity; $('fxBloom').value = cfg.fxBloom;
@@ -411,6 +429,8 @@ frame();
 // ---------- Créditos (obligatorios para las muestras CC-BY al publicar)
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+let escCreditos = null;
+fetch(`${import.meta.env.BASE_URL}escenarios/creditos.json`).then((r) => (r.ok ? r.json() : [])).then((c) => { escCreditos = c; }).catch(() => { escCreditos = []; });
 function renderCredits() {
   const src = Object.values(bank.data?.sources || {});
   $('credList').innerHTML = `
@@ -422,6 +442,8 @@ function renderCredits() {
       <li>Engranajes y La fragua: obras originales del proyecto.</li>
       <li>Villancicos de dominio público del ${link('https://www.mutopiaproject.org', 'Mutopia Project')}: The First Noel (tradicional), Carol (Richard Storrs Willis), Nuż my dziś krześcijani (anónimo, 1586) y Kontakion de Navidad (Dmitri Bortniansky), orquestados para las máquinas.</li>
     </ul>
+    <h4>Escenarios</h4>
+    <ul>${(escCreditos || []).map((c) => `<li>${link(c.url, c.nombre)}, de ${esc(c.autores.join(', '))} (CC0, Poly Haven)</li>`).join('') || '<li>Sin fotos de escenario (npm run escenarios).</li>'}</ul>
     <h4>Software</h4>
     <ul><li>${link('https://threejs.org', 'three.js')} (MIT) y ${link('https://vite.dev', 'Vite')} (MIT).</li></ul>`;
 }

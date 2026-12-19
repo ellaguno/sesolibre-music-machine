@@ -15,6 +15,7 @@ Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene d
 | *Platillo con surcos de torno y martillado* | *Render en Blender (EEVEE): The First Noel* |
 | ![Render en Blender: La fragua](docs/img/blender-fragua.jpg) | ![Render en Blender: fuegos artificiales, láseres y focos](docs/img/blender-fuegos.jpg) |
 | ![Máquina de balines: cañones neumáticos, barras colgantes y elevador (visor)](docs/img/balines.jpg) | ![Render en Blender: máquina de balines](docs/img/blender-balines.jpg) |
+| ![Render en Blender: escenario plaza nevada de noche](docs/img/blender-plaza.jpg) | ![Render en Blender: tarima en la plaza nevada](docs/img/blender-tarima.jpg) |
 | *Render en Blender: La fragua, maderas procedurales* | *Render en Blender: fuegos artificiales, láseres y focos* |
 
 ## Uso rápido
@@ -22,6 +23,7 @@ Máquinas musicales animadas a partir de una partitura MIDI. El proyecto tiene d
 ```bash
 npm install
 python3 tools/build_bank.py   # arma el banco de sonidos (una vez; ver "Sonido")
+npm run escenarios            # baja los 7 escenarios HDRI de Poly Haven (una vez, ~48 MB)
 npm run dev                   # http://localhost:5178
 ```
 
@@ -30,6 +32,7 @@ npm run dev                   # http://localhost:5178
 - **Instrumentos de cada pista:** en el panel de la obra, cada pista tiene una lista para cambiar su instrumento (cualquiera del banco, o una sección de cuerdas o metales); la máquina cambia con él. La elección se recuerda por obra en el navegador; "Automático" vuelve a lo que dice el MIDI.
 - **⚙ Configuración:** fondo de color sólido (el piso se funde con él), degradado, noche estrellada, imagen o video, y la exposición. El video sigue a la música al tocar y al saltar. Al exportar, Blender recibe el color y, si el fondo es un video, el archivo original (`export/<obra>/fondo.*`), que `render.py` pone como película en la pantalla cilíndrica, sincronizada y en bucle.
 - **Dónde quedan los archivos:** "Exportar para Blender" escribe `escena.glb`, `audio.wav`, `meta.json` y `creditos.txt` en `export/<obra>/` (no un .blend; ése sólo sale con `render.py --save-blend`), y "Rigs base para artistas" escribe `rigs/*.glb`. Al terminar, el visor muestra la ruta completa y un botón **Abrir carpeta** que la abre en el explorador de archivos.
+- **Escenarios** (⚙ Configuración → Escenario): además del teatro oscuro, siete lugares de verdad tomados de fotos panorámicas HDRI de [Poly Haven](https://polyhaven.com) (CC0): plaza nevada de noche con su árbol de Navidad, noche con la Vía Láctea, sala de música, taller de aviones, arena de circo, bosque nevado y palacio iluminado. La foto se proyecta sobre una cúpula con el piso plano, así que las máquinas quedan *dentro* del lugar y no delante de un telón; además ilumina y se refleja en los metales. Las máquinas van sobre una tarima de madera con filo de latón, que proyecta su sombra en el piso de la foto. Cada escenario tiene su orientación, tamaño y brillo en `src/scene/escenarios.js`; se elige también con `?escena=plaza` en la dirección. Al exportar viaja el `.hdr` y `render.py` arma en Blender la misma cúpula, con el mismo giro, y usa la foto como luz del mundo. Los créditos aparecen en el panel Créditos y en `creditos.txt`.
 - **Luces y láseres:** cada máquina tiene una cabeza móvil en una parrilla colgada sobre el escenario, que la ilumina con su color en cada nota, y un emisor de láser al fondo que dispara un rayo por nota, con un ángulo que depende de la altura de la nota. Los haces se desvanecen cuando la cámara se les acerca. En Configuración se activan, se ajusta su intensidad y el resplandor. En Blender son mallas animadas más una luz de foco real por cabeza, con su intensidad cuadro por cuadro (`meta.json` → `effects.lights`), y un resplandor (glare) en el compositor.
 - **Fuegos artificiales:** cada estallido cae exactamente sobre un acento de la música: acordes fuertes, golpes de bombo o platillo, y una ráfaga en el último acento de la obra. El cohete sale antes, lo justo para llegar arriba en ese instante. Hay cinco tipos (peonía, anillo, sauce dorado, palmera y crisantemo), con el color de la máquina que manda en ese acento, estelas y un destello que ilumina el escenario. La cámara de cine agrega un plano abierto y bajo, que mira hacia arriba, en los tramos con los estallidos más fuertes. En Configuración se activan y se ajusta su cantidad. En Blender (`meta.json` → `fireworks`) cada estallido es un objeto con Geometry Nodes que calcula las posiciones de forma analítica, sin simulación, así que un cuadro suelto se ve igual que en la animación; además lleva su cohete y su destello de luz.
 - **Editor MIDI** (✎ Editor MIDI): un piano roll para la obra cargada. Se edita una parte (pista y canal) a la vez y las demás se ven tenues. Puedes mover notas y alargarlas por el borde derecho; doble clic agrega una nota; un recuadro selecciona varias; la franja de abajo cambia la fuerza. La rejilla va de negra a fusa, con tresillos o libre. Atajos: Supr, Ctrl+Z/Ctrl+Mayús+Z, Ctrl+A, Ctrl+C/V (pega en el cursor de reproducción) y flechas (↑↓ transponen, Mayús una octava; ←→ un paso de rejilla). Con "Escuchar" activo, la nota suena con el instrumento y el paneo de su parte al seleccionarla, agregarla, cambiarla de altura o de fuerza (al transponer suena el acorde). Cada cambio rearma la actuación en el mismo punto, y sigue sonando si sonaba. "Original" vuelve al MIDI cargado y "Guardar .mid" descarga el editado. El MIDI se reescribe con su mapa de tempo, nombres, programas y el mismo orden de pistas, así que tus elecciones de instrumento por pista se conservan; se pierden los controladores (pedal, volumen) y el pitch bend, que el visor no usa.
@@ -56,7 +59,8 @@ El visor es una página estática, así que funciona en un hosting compartido co
 
 ```bash
 python3 tools/build_bank.py   # si aún no tienes el banco de sonidos (va dentro del .zip)
-npm run build:web             # → web/sesolibre-music-machine-web.zip (~88 MB)
+npm run escenarios            # si aún no tienes los escenarios HDRI (también van dentro, ~48 MB)
+npm run build:web             # → web/sesolibre-music-machine-web.zip (~135 MB con escenarios)
 ```
 
 1. En cPanel, abre el **Administrador de archivos** y entra a `public_html`, o a una subcarpeta, por ejemplo `public_html/musica`. Las rutas son relativas: funciona en la raíz o en cualquier subcarpeta, sin configurar nada.
@@ -64,7 +68,7 @@ npm run build:web             # → web/sesolibre-music-machine-web.zip (~88 MB)
 3. Abre `https://tu-dominio/musica/`. Con `?demo=primera-noel` (u otra demo) se abre directo en esa obra.
 
 Diferencias con el modo local:
-- "Exportar para Blender" descarga un solo `<obra>_blender.zip` con `escena.glb`, `audio.wav`, `meta.json` y `creditos.txt`. Lo descomprimes y renderizas con `blender/render.py --dir <carpeta>` en una máquina con Blender.
+- "Exportar para Blender" descarga un solo `<obra>_blender.zip` con `escena.glb`, `audio.wav`, `meta.json`, `creditos.txt` y, si hay escenario, su `.hdr`. Lo descomprimes y renderizas con `blender/render.py --dir <carpeta>` en una máquina con Blender.
 - "Rigs base para artistas" y "Abrir carpeta" no aparecen, porque escriben en el disco del proyecto.
 - Los modelos de artista (`public/maquinas/*.glb`) se incluyen si existen al compilar.
 - El botón **Créditos** lista las fuentes de cada sonido con su licencia (las CC-BY exigen crédito visible), los villancicos de Mutopia y el software. Todas las fuentes del banco permiten redistribuir (CC0, CC-BY, dominio público).
@@ -150,7 +154,7 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 
 ## Próximos pasos
 
-- Escenario: HDRI en el visor, escenas 3D de fondo y efectos de agua.
+- Escenario: decorados 3D propios por escenario y efectos de agua.
 - Modelos de alta calidad hechos por artistas sobre los rigs base.
 - Máquinas para arpa y percusión orquestal (timbales).
 - Editor de cámara y de distribución de las máquinas en el escenario.

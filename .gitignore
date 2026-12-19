@@ -9,3 +9,4 @@ rigs/*.glb
 __pycache__/
 dist-web/
 web/
+public/escenarios/

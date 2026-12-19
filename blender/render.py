@@ -81,9 +81,14 @@ def area(name, loc, power, size, color):
     scene.collection.objects.link(o)
     return o
 
-area("Clave", (-4, -6, 8), 2200, 3.0, (1.0, 0.89, 0.76))
-area("Contra", (5, 7, 6), 1600, 2.0, (0.62, 0.74, 1.0))
-area("Relleno", (6, -8, 3), 400, 6.0, (0.9, 0.95, 1.0))
+esc = meta.get("escenario")
+if esc and not os.path.exists(os.path.join(src, esc["hdri"])):
+    print(f"[render] falta {esc['hdri']}: se usa el teatro oscuro")
+    esc = None
+focos = esc.get("focos", 1) if esc else 1
+area("Clave", (-4, -6, 8), 2200 * focos, 3.0, (1.0, 0.89, 0.76))
+area("Contra", (5, 7, 6), 1600 * focos, 2.0, (0.62, 0.74, 1.0))
+area("Relleno", (6, -8, 3), 400 * focos, 6.0, (0.9, 0.95, 1.0))
 
 world = bpy.data.worlds.new("Mundo")
 scene.world = world
@@ -104,6 +109,64 @@ else:
     lin = [((int(hexc[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)]
     bg.inputs["Color"].default_value = (*lin, 1)
     bg.inputs["Strength"].default_value = 1.0
+
+# Escenario con HDRI (ver src/scene/escenarios.js): la foto ilumina (mundo) y se proyecta en una
+# cúpula con el piso plano, la misma geometría que GroundedSkybox de three.js, así que lo que se
+# ve en el visor es lo que sale aquí. Las direcciones de glTF y del Environment de Blender
+# coinciden, sólo hay que aplicar el giro.
+if esc:
+    img = bpy.data.images.load(os.path.join(src, esc["hdri"]))
+    giro = math.radians(esc.get("giro", 0))
+    nt.nodes.clear()
+    bg = nt.nodes.new("ShaderNodeBackground")
+    wout = nt.nodes.new("ShaderNodeOutputWorld")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value[2] = -giro
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    env.image = img
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], wout.inputs["Surface"])
+    bg.inputs["Strength"].default_value = esc.get("luz", 1)
+
+    import bmesh
+    R, h = esc["radio"], esc["altura"]
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=192, v_segments=96, radius=R)
+    y1 = -h * 1.5
+    for v in bm.verts:
+        z = v.co.z
+        if z < 0:
+            v.co *= (-h / z) if z < y1 else (1 - z * z / (3 * y1 * y1))
+    me = bpy.data.meshes.new("Escenario_cupula")
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    dome = bpy.data.objects.new("Escenario_cupula", me)
+    dome.location = (0, 0, h + esc.get("piso", 0) - 0.01)
+    dome.rotation_euler = (0, 0, giro)
+    for attr in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter"):
+        if hasattr(dome, attr):
+            setattr(dome, attr, False)
+    mat = bpy.data.materials.new("Escenario_foto")
+    mat.use_nodes = True
+    mn = mat.node_tree.nodes
+    mn.clear()
+    o = mn.new("ShaderNodeOutputMaterial")
+    em = mn.new("ShaderNodeEmission")
+    tx = mn.new("ShaderNodeTexEnvironment")
+    tx.image = img
+    co = mn.new("ShaderNodeTexCoord")
+    mat.node_tree.links.new(co.outputs["Object"], tx.inputs["Vector"])
+    mat.node_tree.links.new(tx.outputs["Color"], em.inputs["Color"])
+    mat.node_tree.links.new(em.outputs["Emission"], o.inputs["Surface"])
+    em.inputs["Strength"].default_value = esc.get("fondo", 1)
+    me.materials.append(mat)
+    scene.collection.objects.link(dome)
+    print(f"[render] escenario: {esc['nombre']} ({esc['hdri']})")
 
 # Fondo de video: la pantalla cilíndrica trae un cuadro fijo; se cambia por la película,
 # sincronizada con la obra (cuadro 1 del video = primer cuadro de la animación) y en bucle.
