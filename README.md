@@ -69,7 +69,7 @@ npm run build:web             # → web/sesolibre-music-machine-web.zip (~135 MB
 3. Abre `https://tu-dominio/musica/`. Con `?demo=primera-noel` (u otra demo) se abre directo en esa obra.
 
 Diferencias con el modo local:
-- "Exportar para Blender" descarga un solo `<obra>_blender.zip` con `escena.glb`, `audio.wav`, `meta.json`, `creditos.txt` y, si hay escenario, su `.hdr`. Lo descomprimes y renderizas con `blender/render.py --dir <carpeta>` en una máquina con Blender.
+- "Exportar para Blender" está oculto por omisión (se activa en Configuración → Mostrar "Exportar para Blender"). Descarga un solo `<obra>_blender.zip` con `escena.glb`, `audio.wav`, `meta.json`, `creditos.txt` y, si hay escenario, su `.hdr`. Lo descomprimes y renderizas con `blender/render.py --dir <carpeta>` en una máquina con Blender.
 - "Rigs base para artistas" y "Abrir carpeta" no aparecen, porque escriben en el disco del proyecto.
 - Los modelos de artista (`public/maquinas/*.glb`) se incluyen si existen al compilar.
 - El botón **Créditos** lista las fuentes de cada sonido con su licencia (las CC-BY exigen crédito visible), los villancicos de Mutopia y el software. Todas las fuentes del banco permiten redistribuir (CC0, CC-BY, dominio público).

@@ -462,5 +462,10 @@ $('openCreditos').onclick = () => { renderCredits(); $('creditos').hidden = !$('
 $('closeCreditos').onclick = () => { $('creditos').hidden = true; };
 // Versión web (sin servidor local): oculta lo que escribe en el disco del proyecto
 if (!import.meta.env.DEV) document.body.classList.add('web');
+// En la web, "Exportar para Blender" baja un .zip de decenas de MB que sólo sirve con Blender:
+// oculto por omisión, se activa en Configuración.
+$('showExport').checked = !!cfg.showExport;
+document.body.classList.toggle('sin-export', !cfg.showExport);
+$('showExport').onchange = () => { cfg.showExport = $('showExport').checked; document.body.classList.toggle('sin-export', !cfg.showExport); saveCfg(); };
 
 window.__smm = { state, player, scene, camera, controls, renderer, stage, taller, editor, draw, composer };
