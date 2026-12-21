@@ -8,6 +8,7 @@
     "build": "vite build",
     "demo": "node tools/make-demo.js && node tools/make-demo-fragua.js && node tools/orquestar-villancicos.js",
     "build:web": "node tools/build-web.js",
+    "pages": "node tools/publicar-pages.js",
     "escenarios": "node tools/bajar-escenarios.js"
   },
   "dependencies": {

@@ -73,6 +73,16 @@ Diferencias con el modo local:
 - "Rigs base para artistas" y "Abrir carpeta" no aparecen, porque escriben en el disco del proyecto.
 - Los modelos de artista (`public/maquinas/*.glb`) se incluyen si existen al compilar.
 - El botón **Créditos** lista las fuentes de cada sonido con su licencia (las CC-BY exigen crédito visible), los villancicos de Mutopia y el software. Todas las fuentes del banco permiten redistribuir (CC0, CC-BY, dominio público).
+
+### O en GitHub Pages
+
+```bash
+npm run pages                 # compila y sube dist-web como único commit de la rama gh-pages
+npm run pages -- --sin-build  # sube dist-web tal como está
+```
+
+El script agrega el archivo `CNAME` con `maquina.sesolibre.com` (cámbialo con `--dominio otro.com`, o `--dominio ""` para usar `usuario.github.io/repo`) y reemplaza la rama en cada publicación, así no acumula historia. En el DNS del dominio basta un registro **CNAME** `maquina` → `ellaguno.github.io`. Si el DNS está en Cloudflare, déjalo en "solo DNS" (nube gris) hasta que GitHub emita el certificado HTTPS; luego se puede activar "Enforce HTTPS" en Settings → Pages. Límites de Pages: ~1 GB por sitio y ~100 GB de transferencia al mes (cada visita baja decenas de MB de muestras y fotos).
+
 ## Cómo está hecho
 
 ```
