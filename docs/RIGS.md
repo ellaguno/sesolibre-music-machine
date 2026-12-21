@@ -100,6 +100,7 @@ Así, una marimba de 2 octavas puede tocar una pieza escrita para 4.
 | `carro` | Viaja a la posición de cada nota antes de que suene. | `objetivos` (`"nota:valor;nota:valor"`), opcionales `canal_inclinar` y `inclinar` (inercia) |
 | `mirar` | Gira hacia una dirección distinta en cada nota (cabezas, sensores). | `amp`, `reposo` |
 | `actividad` | Sigue cuántas notas suenan a la vez (fuelles, agujas de manómetro). | `amp`, `max` (notas para llegar al tope), `reposo` |
+| `elevador` | Sube y baja la máquina entera con su plataforma (lo pone el visor en la raíz, según Configuración → Plataformas). | `modo`: `entrada` (sube antes de su primera nota), `frases` (arriba mientras toca, abajo en silencios de más de 7 s) u `ola` (se mece); `amp` (recorrido en m), `fase` |
 | `seguir` | Copia el movimiento de otra pieza multiplicado por un factor (poleas que siguen al carro). | `fuente` (nombre del objeto), `factor` (unidades propias por unidad de la fuente) |
 
 Todas las propiedades llevan el prefijo `smm_` (`smm_reposo`, `smm_carga`…).

@@ -10,3 +10,4 @@ __pycache__/
 dist-web/
 web/
 public/escenarios/
+public/biblioteca/

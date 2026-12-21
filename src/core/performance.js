@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aplicarEscenario } from '../scene/plataformas.js';
 import { MACHINES, machineFor, buildGroup, drumVoice, layoutMachines } from '../machines/index.js';
 import { windup } from '../machines/pistondrums.js';
 import { RigMachine } from '../rig/animator.js';
@@ -31,7 +32,7 @@ function buildParts(score, partInst = {}) {
   return parts;
 }
 
-export function buildPerformance(score, bank, overrides, partInst) {
+export function buildPerformance(score, bank, overrides, partInst, escenario) {
   bank.resetRoundRobin();
   const parts = buildParts(score, partInst);
   const beat = score.beat;
@@ -75,6 +76,7 @@ export function buildPerformance(score, bank, overrides, partInst) {
     built.push({ def, notes, group: buildGroup(def, notes, overrides) });
   }
   layoutMachines(built);
+  const plataformas = aplicarEscenario(built, escenario);
   for (const { def, notes, group } of built) {
     root.add(group);
     const m = new RigMachine(group, notes, def);
@@ -128,7 +130,7 @@ export function buildPerformance(score, bank, overrides, partInst) {
   });
 
   return {
-    score, instruments, root, events, duration: score.duration + 3, parts: summary,
+    score, instruments, root, events, duration: score.duration + 3, parts: summary, plataformas,
     files: [...new Set(events.filter((e) => e.file).map((e) => e.file))],
     update(t) { for (const i of instruments) i.update(t); },
     // Una nota suelta de una parte, resuelta como las de la obra (instrumento, articulación,

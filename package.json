@@ -10,7 +10,8 @@
     "build:web": "node tools/build-web.js",
     "pages": "node tools/publicar-pages.js",
     "modelo:campanas": "node tools/sculta-campanas.js",
-    "escenarios": "node tools/bajar-escenarios.js"
+    "escenarios": "node tools/bajar-escenarios.js",
+    "biblioteca": "node tools/bajar-biblioteca.js"
   },
   "dependencies": {
     "three": "^0.187.0",

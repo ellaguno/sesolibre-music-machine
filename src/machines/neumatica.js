@@ -126,6 +126,7 @@ export function buildBellows({ w, d, h, folds = 4, name, amp = -0.3, max = 3 }) 
   // Cuero: anillos de rectángulo redondeado que entran y salen; las aristas de cada pliegue
   // llevan un filete de cartón (más claro) como en los fuelles de órgano
   const pleats = new THREE.Group();
+  pleats.name = `${name || 'Fuelle'}_pliegues`;
   pleats.position.y = board;
   const H = h - 2 * board, n = folds * 2, depth = Math.min(w, d) * 0.12, seg = 10;
   const ringAt = (k) => {
@@ -162,6 +163,7 @@ export function buildBellows({ w, d, h, folds = 4, name, amp = -0.3, max = 3 }) 
   g.add(pleats);
   // Tapa: sube y baja con el cuero sin deformarse; esquineros de latón y dos pesas
   const lid = new THREE.Group();
+  lid.name = `${name || 'Fuelle'}_tapa_mov`;
   lid.position.y = board + H;
   lid.add(mesh(slab(w + 0.04, d + 0.04, board), M.rosewood, name ? `${name}_tapa` : undefined));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

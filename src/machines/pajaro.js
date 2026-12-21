@@ -149,23 +149,25 @@ export const pajaro = {
     neck.position.set(0, -0.022, -0.012);
     head.add(neck);
     for (const s of [-1, 1]) {
-      const ringE = mesh(new THREE.TorusGeometry(0.0062, 0.0018, 8, 20), M.beak);
-      const eye = mesh(new THREE.SphereGeometry(0.0055, 16, 12), M.eye);
-      const ex = s * 0.0215, ey = 0.006, ez = 0.012;
+      // ojo oscuro con un anillo fino y naranja alrededor (el del mirlo macho)
+      const ringE = mesh(new THREE.TorusGeometry(0.0047, 0.0009, 8, 24), M.beak);
+      const eye = mesh(new THREE.SphereGeometry(0.0042, 16, 12), M.eye);
+      const ex = s * 0.0222, ey = 0.006, ez = 0.012;
       ringE.position.set(ex, ey, ez);
       ringE.lookAt(new THREE.Vector3(ex * 3, ey, ez + 0.01));
       eye.position.set(ex * 0.97, ey, ez);
       head.add(ringE, eye);
     }
     // Pico: mitad superior fija, inferior articulada
-    const upperBeak = mesh(beakGeo(0.032, 0.0085, 0.006, 1), M.beak);
-    upperBeak.position.set(0, -0.001, 0.022);
+    // (la base queda dentro del cráneo; la boca se abre desde la comisura)
+    const upperBeak = mesh(beakGeo(0.031, 0.0078, 0.0074, 1), M.beak, 'Pajaro_pico_sup');
+    upperBeak.position.set(0, -0.003, 0.017);
     head.add(upperBeak);
     const jaw = new THREE.Group();
     jaw.name = 'Pajaro_pico';
-    jaw.position.set(0, -0.003, 0.02);
-    const lowerBeak = mesh(beakGeo(0.028, 0.0075, 0.004, -1), M.beak);
-    lowerBeak.position.z = 0.002;
+    jaw.position.set(0, -0.003, 0.017);
+    const lowerBeak = mesh(beakGeo(0.029, 0.007, 0.0046, -1), M.beak);
+    lowerBeak.position.y = -0.0002;
     jaw.add(lowerBeak);
     rig(jaw, 'sostener', 'rot.x', { reposo: 0, activo: 0.45, ataque: 0.03, suelta: 0.06 });
     head.add(jaw);
@@ -191,16 +193,42 @@ function featherGeo(len, wid) {
   return g;
 }
 
-// Media mandíbula: cono aplanado y curvo (dir 1 arriba, -1 abajo), punta hacia +z.
+// Media mandíbula cerrada (dir 1 arriba, -1 abajo), base en el origen y punta hacia +z.
+// Secciones de media elipse sobre el filo (tomio) que se afinan hacia la punta; el filo baja
+// en curva (la mandíbula de arriba cae un poco sobre la de abajo, como en el mirlo).
 function beakGeo(len, wid, hgt, dir) {
-  const g = new THREE.ConeGeometry(1, 1, 16, 6, false, 0, Math.PI);
-  g.rotateX(Math.PI / 2);                     // punta hacia +z
-  g.rotateZ(dir > 0 ? 0 : Math.PI);           // media mitad hacia arriba o abajo
-  const p = g.attributes.position;
-  for (let k = 0; k < p.count; k++) {
-    const z = p.getZ(k) + 0.5;                // 0 base, 1 punta
-    p.setXYZ(k, p.getX(k) * wid, p.getY(k) * hgt - dir * z * z * hgt * 0.5, z * len);
+  const nU = 18, nA = 14, rings = [];
+  const edge = (u) => -0.35 * hgt * u * u;               // filo que baja hacia la punta
+  for (let i = 0; i <= nU; i++) {
+    const u = i / nU, taper = Math.pow(1 - u, 0.85);
+    const w = wid * taper * (1 - 0.15 * u), h = hgt * Math.pow(1 - u, 1.1) * (dir > 0 ? 1 + 0.25 * Math.sin(Math.PI * u) : 1);
+    const ring = [];
+    for (let k = 0; k <= nA; k++) {
+      const a = (k / nA) * Math.PI;                      // de un lado del filo al otro por arriba (o abajo)
+      ring.push(new THREE.Vector3(Math.cos(a) * w, edge(u) + dir * Math.sin(a) * h, u * len));
+    }
+    rings.push(ring);
   }
+  const pos = [];
+  const tri = (a, b, c) => { if (dir < 0) [b, c] = [c, b]; pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); };
+  for (let i = 0; i < nU; i++) for (let k = 0; k < nA; k++) {
+    const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k], d = rings[i + 1][k + 1];
+    tri(a, c, b); tri(b, c, d);
+  }
+  // filo (cara plana entre las dos mandíbulas) y tapa de la base
+  for (let i = 0; i < nU; i++) {
+    const a = rings[i][0], b = rings[i][nA], c = rings[i + 1][0], d = rings[i + 1][nA];
+    tri(a, b, c); tri(b, d, c);
+  }
+  const r0 = rings[0], c0 = new THREE.Vector3(0, edge(0) + dir * hgt * 0.4, 0);
+  for (let k = 0; k < nA; k++) tri(c0, r0[k], r0[k + 1]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // orientar las caras hacia afuera: la primera cara del arco debe mirar hacia arriba (o abajo)
+  const P = g.attributes.position.array;
+  const n = new THREE.Vector3(P[3] - P[0], P[4] - P[1], P[5] - P[2]).cross(new THREE.Vector3(P[6] - P[0], P[7] - P[1], P[8] - P[2]));
+  const mid = new THREE.Vector3(P[0], P[1], P[2]).setZ(0).setY(P[1] - edge(0));
+  if (n.dot(mid) < 0) for (let t = 0; t < P.length; t += 9) for (let q = 0; q < 3; q++) { const x = P[t + 3 + q]; P[t + 3 + q] = P[t + 6 + q]; P[t + 6 + q] = x; }
   g.computeVertexNormals();
   return g;
 }

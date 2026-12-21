@@ -46,6 +46,14 @@
     #config { top: 14px; right: 238px; width: 270px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
     .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .head button { padding: 4px 9px; }
+    #config { max-height: calc(100vh - 120px); overflow: auto; }
+    #plList { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+    #plList .pl { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    #plList .pl b { grid-column: 1 / -1; font-weight: 500; font-size: 12px; }
+    #plList .pl select { min-width: 0; width: 100%; font-size: 11.5px; }
+    #plList .pl label { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; margin: 0; font-size: 11.5px; }
+    #plList .pl input[type=range] { flex: 1; }
+    #config details summary { cursor: pointer; color: var(--dim); font-size: 12px; }
     #config .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     #config .row em, #config label em { color: var(--dim); font-style: normal; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #config label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
@@ -64,6 +72,25 @@
     #edInfo { color: var(--dim); font-size: 12px; margin-left: auto; }
     #edRoll { flex: 1; min-height: 0; width: 100%; display: block; border-radius: 6px; touch-action: none; }
     body.editando #hint { display: none; }
+    #biblio { top: 14px; right: 238px; width: min(620px, calc(100vw - 600px)); min-width: 380px; height: calc(100vh - 120px); padding: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 6; }
+    #biblio .head { display: flex; justify-content: space-between; align-items: center; }
+    #biblio .filtros { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    #biblio .filtros select { width: 100%; min-width: 0; }
+    #bqText { width: 100%; padding: 6px 8px; }
+    #bqCount { color: var(--dim); font-size: 12px; }
+    #bqList { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; border-top: 1px solid var(--line); }
+    #bqList li { padding: 7px 6px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; }
+    #bqList li:hover { background: rgba(255,255,255,0.05); }
+    #bqList li.on { background: rgba(224,166,75,0.15); }
+    #bqList li b { font-weight: 600; }
+    #bqList li small { grid-column: 1 / -1; color: var(--dim); font-size: 11.5px; }
+    #bqList li small.lic { color: #6f6c66; }
+    #bqList li small a { color: #9a968e; }
+    #bqList .dur { color: var(--dim); font-variant-numeric: tabular-nums; }
+    #bqList li.mas { display: block; text-align: center; cursor: default; }
+    #biblio .dim { color: var(--dim); padding: 10px; }
+    #pieceLic { color: var(--dim); font-size: 11px; margin-top: 2px; }
+    #pieceLic a { color: #a9a59c; }
     #creditos { top: 14px; right: 238px; width: 380px; max-height: calc(100vh - 120px); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
     #creditos h4 { margin: 8px 0 2px; font-size: 12px; color: var(--acc); font-weight: 600; }
     #creditos ul { margin: 0; padding-left: 16px; color: var(--dim); }
@@ -99,6 +126,7 @@
     <h1>SesoLibre · Music Machine</h1>
     <div class="piece" id="piece">—</div>
     <div class="meta" id="meta"></div>
+    <div id="pieceLic"></div>
     <ul id="insts"></ul>
   </div>
   <div id="tools" class="panel">
@@ -108,6 +136,7 @@
     <div class="seg" id="partSeg"><button data-v="off" class="on">No</button><button data-v="franja">Franja</button><button data-v="pagina">Página</button></div>
     <label>Obra demo</label>
     <select id="demoSel"></select>
+    <button id="openBiblio" title="Miles de obras con licencia libre, con buscador">Biblioteca…</button>
     <button id="openMidi">Abrir MIDI…</button>
     <button id="openConfig">⚙ Configuración…</button>
     <button id="openTaller">Taller de instrumentos</button>
@@ -119,6 +148,19 @@
     <input type="file" id="fileMidi" accept=".mid,.midi" hidden />
     <input type="file" id="fileImg" accept="image/*" hidden />
     <input type="file" id="fileVideo" accept="video/*" hidden />
+  </div>
+  <div id="biblio" class="panel" hidden>
+    <div class="head"><b>Biblioteca</b><span id="bqCount"></span><button id="closeBiblio" title="Cerrar">✕</button></div>
+    <input id="bqText" type="search" placeholder="Buscar título, compositor, instrumento…" />
+    <div class="filtros">
+      <select id="bqGen" title="Género"></select>
+      <select id="bqEra" title="Época o colección"></select>
+      <select id="bqInst" title="Instrumentos"></select>
+      <select id="bqDur" title="Duración"><option value="">Cualquier duración</option><option value="0-60">Menos de 1 min</option><option value="60-180">1 a 3 min</option><option value="180-420">3 a 7 min</option><option value="420-1e9">Más de 7 min</option></select>
+      <select id="bqOrden" title="Orden"><option value="t">Por título</option><option value="c">Por compositor</option><option value="s">Por duración</option><option value="p">Más partes primero</option></select>
+      <button id="bqAzar" title="Una obra al azar entre las que se ven">Al azar</button>
+    </div>
+    <ul id="bqList"></ul>
   </div>
   <div id="creditos" class="panel" hidden>
     <div class="head"><strong>Créditos</strong><button id="closeCreditos" title="Cerrar">✕</button></div>
@@ -146,6 +188,10 @@
     <div class="row" data-for="video"><button id="pickVideo">Elegir video…</button><em id="videoName"></em></div>
     <p class="note" data-for="imagen video">Se proyecta en una pantalla cilíndrica detrás de las máquinas. El video sigue a la música; al exportar, Blender recibe el archivo original.</p>
     </div>
+    <label>Plataformas</label>
+    <div class="row"><span>Estilo</span><select id="plEstilo"></select></div>
+    <p class="note">Alturas para las máquinas y elevadores que suben y bajan con la música (también en Blender). Cada máquina se puede ajustar abajo.</p>
+    <details id="plDet"><summary>Ajustar por máquina</summary><div id="plList"></div><button id="plReset" title="Quita los ajustes propios y vuelve a lo que propone el estilo">Volver al estilo</button></details>
     <label>Efectos</label>
     <div class="row"><span>Luces sobre las máquinas</span><input type="checkbox" id="fxLights" checked /></div>
     <div class="row"><span>Láseres</span><input type="checkbox" id="fxLasers" checked /></div>

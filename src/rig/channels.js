@@ -62,10 +62,11 @@ export function readRig(node) {
   const toInt = (v) => (v == null ? undefined : (isRot ? (Number(v) * Math.PI) / 180 : Number(v)) * (ch.sign || 1));
   const p = { accion: String(u.smm_accion), ch };
   for (const k of SIGNED) if (u['smm_' + k] != null) p[k] = ch.kind === 'scale' ? Number(u['smm_' + k]) : toInt(u['smm_' + k]);
-  for (const k of ['adelanto', 'ventana', 'asiento', 'decay', 'freq', 'ataque', 'suelta', 'max', 'factor']) if (u['smm_' + k] != null) p[k] = Number(u['smm_' + k]);
+  for (const k of ['adelanto', 'ventana', 'asiento', 'decay', 'freq', 'ataque', 'suelta', 'max', 'factor', 'fase']) if (u['smm_' + k] != null) p[k] = Number(u['smm_' + k]);
   p.notas = u.smm_notas != null ? String(u.smm_notas) : '*';
   p.voces = u.smm_voces ? String(u.smm_voces).split(',').map((s) => s.trim()).filter(Boolean) : null;
   p.fuente = u.smm_fuente;
+  if (u.smm_modo != null) p.modo = String(u.smm_modo);
   if (u.smm_objetivos) {
     p.objetivos = new Map(String(u.smm_objetivos).split(';').filter(Boolean).map((s) => {
       const [n, x] = s.split(':');

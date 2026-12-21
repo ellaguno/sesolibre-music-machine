@@ -71,6 +71,25 @@ const ACT = {
     const s = smoothstep((t - (a.hits[i].t - 0.12)) / 0.15);
     return lerp(target(i - 1), target(i), s);
   },
+  // Elevador del escenario (desplazamiento en metros): 'entrada' sube antes de su primera nota,
+  // 'frases' sube mientras la máquina toca y baja en los silencios largos, 'ola' se mece.
+  elevador(a, t) {
+    const p = a.p, lift = Math.abs(p.amp ?? 0.6);
+    if (p.modo === 'ola') return lift * Math.sin(t * 0.8 + (p.fase ?? 0));
+    if (!a.hits.length) return 0;
+    if (p.modo === 'entrada') return -lift * (1 - smootherstep((t - (a.hits[0].t - 3.4)) / 2.6));
+    if (!a.seg) {
+      a.seg = [];
+      for (const h of a.hits) {
+        const last = a.seg[a.seg.length - 1];
+        if (last && h.t - last[1] < 7) last[1] = Math.max(last[1], h.t + h.dur);
+        else a.seg.push([h.t, h.t + h.dur]);
+      }
+    }
+    let lvl = 0;
+    for (const [s0, s1] of a.seg) lvl = Math.max(lvl, Math.min(smootherstep((t - (s0 - 2.6)) / 2.2), 1 - smootherstep((t - (s1 + 1)) / 2.4)));
+    return -lift * (1 - lvl);
+  },
   actividad(a, t) {
     const p = a.p;
     let sum = 0;

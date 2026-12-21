@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { parseMidi, midiToScore } from './core/midi.js';
 import { createPartitura } from './partitura.js';
+import { createBiblioteca } from './biblioteca.js';
+import { ESTILOS, FORMAS, ELEVADOR } from './scene/plataformas.js';
 import { buildPerformance } from './core/performance.js';
 import { RealtimePlayer, prepare } from './audio/engine.js';
 import { Bank } from './audio/bank.js';
@@ -84,7 +86,7 @@ async function load(bytes, name, keepT = false, fromEditor = false) {
   if (state.name !== name) state.partInst = loadPartInst(name);
   state.bytes = bytes; state.name = name;
   if (!fromEditor) editor.setSource(bytes, name);
-  const perf = buildPerformance(score, bank, overrides, state.partInst);
+  const perf = buildPerformance(score, bank, overrides, state.partInst, cfg.plataformas);
   attachEffects(perf, COLORS, { lights: cfg.fxLights, lasers: cfg.fxLasers, intensity: cfg.fxIntensity,
     camera: (t) => (state.camMode === 'cine' && state.cine ? state.cine.at(t).pos : camera.position) });
   if (cfg.fxFireworks) attachFireworks(perf, COLORS, { intensity: cfg.fxIntensity, density: cfg.fxDensity });
@@ -100,12 +102,15 @@ async function load(bytes, name, keepT = false, fromEditor = false) {
   state.busy = false;
   status(bank.ok ? '' : 'Sin banco de muestras: sonido sintético (python3 tools/build_bank.py)');
   $('piece').textContent = name.replace(/\.(mid|midi)$/i, '');
+  const fu = state.fuente;
+  $('pieceLic').innerHTML = fu ? `${esc(fu.c)} · ${esc(fu.l)} · <a href="${esc(fu.u)}" target="_blank" rel="noopener">${esc(fu.fu)}</a>` : '';
   $('meta').textContent = `${score.notes.length} notas · ${Math.round(score.bpm)} bpm · ${fmt(perf.duration)}`;
   $('insts').innerHTML = perf.parts.map((p) => `<li class="${p.user ? 'user' : ''}"><i style="background:${p.machines.length ? colorOf(p.machines[0]) : 'transparent'};border:1px solid #555"></i>${p.name}: ${p.drums ? p.what : instSelect(p)} <em>→ ${p.machines.length ? p.machines.join(', ') : 'solo sonido'}</em></li>`).join('')
     + perf.instruments.filter((m) => m.fromArtist).map((m) => `<li class="art">✎ ${m.name}: modelo del artista</li>`).join('');
   for (const sel of $('insts').querySelectorAll('select[data-part]')) sel.value = state.partInst[sel.dataset.part] || '';
   perf.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   drawRoll();
+  drawPlataformas(perf);
   partitura.setSource(bytes, Object.fromEntries(perf.parts.map((p) => [p.key, p.name || p.what])));
 }
 
@@ -247,7 +252,7 @@ segmented('camSeg', (v) => {
 
 async function openFile(file) {
   if (/\.midi?$/i.test(file.name)) {
-    try { await load(new Uint8Array(await file.arrayBuffer()), file.name); }
+    try { state.fuente = null; await load(new Uint8Array(await file.arrayBuffer()), file.name); }
     catch (err) { status(`Error: ${err.message}`); }
   } else if (file.type.startsWith('image/')) {
     const img = new Image();
@@ -336,7 +341,7 @@ for (const id of ['fxLights', 'fxLasers', 'fxFireworks', 'fxDensity', 'fxIntensi
   if (state.bytes && !state.busy) await load(state.bytes, state.name, true);
 };
 $('fxBloom').oninput = () => { cfg.fxBloom = bloom.strength = Number($('fxBloom').value); saveCfg(); };
-$('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; $('creditos').hidden = true; showRows(); };
+$('openConfig').onclick = () => { $('config').hidden = !$('config').hidden; $('creditos').hidden = true; $('biblio').hidden = true; showRows(); };
 $('closeConfig').onclick = () => { $('config').hidden = true; };
 
 // ---------- Taller de instrumentos
@@ -469,12 +474,49 @@ const demoSel = $('demoSel');
 for (const [id, name] of Object.entries(DEMOS)) demoSel.add(new Option(name, id));
 function loadDemo(id) {
   demoSel.value = id;
+  state.fuente = null;
   return fetch(`${import.meta.env.BASE_URL}demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
 }
 demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
 const firstDemo = new URLSearchParams(location.search).get('demo');
 Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
 frame();
+// ---------- Plataformas y elevadores (Configuración)
+cfg.plataformas ||= { estilo: 'plano', maquinas: {} };
+$('plEstilo').innerHTML = Object.entries(ESTILOS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+$('plEstilo').value = cfg.plataformas.estilo;
+let plTimer = 0;
+function rebuildStage() {
+  saveCfg();
+  clearTimeout(plTimer);
+  plTimer = setTimeout(async () => { if (state.bytes && !state.busy) await load(state.bytes, state.name, true, true); }, 250);
+}
+$('plEstilo').onchange = () => { cfg.plataformas.estilo = $('plEstilo').value; rebuildStage(); };
+$('plReset').onclick = () => { cfg.plataformas.maquinas = {}; rebuildStage(); };
+const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
+function drawPlataformas(perf) {
+  $('plList').innerHTML = (perf.plataformas || []).map((p) => `<div class="pl" data-id="${p.id}">
+    <b>${p.name}${cfg.plataformas.maquinas[p.id] ? ' ✎' : ''}</b>
+    <select data-k="forma" title="Forma">${opt(FORMAS, p.forma)}</select>
+    <select data-k="elevador" title="Elevador">${opt(ELEVADOR, p.elevador)}</select>
+    <label>Altura <input type="range" data-k="alto" min="0" max="2" step="0.05" value="${p.alto.toFixed(2)}" /><em>${p.alto.toFixed(2)} m</em></label></div>`).join('');
+}
+$('plList').addEventListener('input', (e) => { if (e.target.dataset.k === 'alto') e.target.nextElementSibling.textContent = `${(+e.target.value).toFixed(2)} m`; });
+$('plList').addEventListener('change', (e) => {
+  const k = e.target.dataset.k, id = e.target.closest('.pl')?.dataset.id;
+  if (!k || !id) return;
+  const m = (cfg.plataformas.maquinas[id] ||= {});
+  // al ajustar una máquina se fijan sus tres valores, para que no cambien si luego cambia el estilo
+  const row = e.target.closest('.pl');
+  for (const el of row.querySelectorAll('[data-k]')) m[el.dataset.k] = el.dataset.k === 'alto' ? +el.value : el.value;
+  rebuildStage();
+});
+// ---------- Biblioteca de MIDIs libres
+const biblioteca = createBiblioteca({
+  status,
+  onLoad: async (bytes, name, entry) => { if (state.busy) return; state.fuente = entry; demoSel.value = ''; await load(bytes, name); },
+});
+$('openBiblio').onclick = () => { biblioteca.toggle(); $('config').hidden = true; $('creditos').hidden = true; };
 // ---------- Créditos (obligatorios para las muestras CC-BY al publicar)
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
@@ -491,12 +533,18 @@ function renderCredits() {
       <li>Engranajes y La fragua: obras originales del proyecto.</li>
       <li>Villancicos de dominio público del ${link('https://www.mutopiaproject.org', 'Mutopia Project')}: The First Noel (tradicional), Carol (Richard Storrs Willis), Nuż my dziś krześcijani (anónimo, 1586) y Kontakion de Navidad (Dmitri Bortniansky), orquestados para las máquinas.</li>
     </ul>
+    <h4>Biblioteca</h4>
+    <ul>
+      ${state.fuente ? `<li>Obra cargada: ${link(state.fuente.u, state.fuente.t)}, ${esc(state.fuente.c)} (${esc(state.fuente.l)}, ${esc(state.fuente.fu)}).</li>` : ''}
+      <li>${link('https://www.mutopiaproject.org', 'Mutopia Project')}: obras en dominio público, CC BY o CC BY-SA; la licencia de cada una se ve en la biblioteca y en su página.</li>
+      <li>${link('https://github.com/jukedeck/nottingham-dataset', 'Nottingham Music Database')}, versión limpia de Jukedeck sobre la colección de Eric Foxley: tonadas tradicionales, conjunto bajo GPL-3.0.</li>
+    </ul>
     <h4>Escenarios</h4>
     <ul>${(escCreditos || []).map((c) => `<li>${link(c.url, c.nombre)}, de ${esc(c.autores.join(', '))} (CC0, Poly Haven)</li>`).join('') || '<li>Sin fotos de escenario (npm run escenarios).</li>'}</ul>
     <h4>Software</h4>
-    <ul><li>${link('https://threejs.org', 'three.js')} (MIT) y ${link('https://vite.dev', 'Vite')} (MIT).</li></ul>`;
+    <ul><li>${link('https://threejs.org', 'three.js')} (MIT), ${link('https://www.vexflow.com', 'VexFlow')} (MIT) y ${link('https://vite.dev', 'Vite')} (MIT).</li></ul>`;
 }
-$('openCreditos').onclick = () => { renderCredits(); $('creditos').hidden = !$('creditos').hidden; $('config').hidden = true; };
+$('openCreditos').onclick = () => { renderCredits(); $('creditos').hidden = !$('creditos').hidden; $('config').hidden = true; $('biblio').hidden = true; };
 $('closeCreditos').onclick = () => { $('creditos').hidden = true; };
 // Versión web (sin servidor local): oculta lo que escribe en el disco del proyecto
 if (!import.meta.env.DEV) document.body.classList.add('web');
