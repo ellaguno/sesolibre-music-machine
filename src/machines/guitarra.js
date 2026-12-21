@@ -3,7 +3,7 @@ import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
 import { PERFIL_GUITARRA, bodyGeo, outlineShape } from './cuerpos.js';
 import { stringFor } from './arco.js';
-import { buildHeadstock, buildBridge, buildRosette, buildBinding, buildPickguard } from './guitarra-detalles.js';
+import { buildHeadstock, buildBridge, buildRosette, buildBinding, buildPickguard, buildNeck } from './guitarra-detalles.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const OPENS = [40, 45, 50, 55, 59, 64];
@@ -68,6 +68,13 @@ export const guitarra = {
     inst.add(buildRosette({ R: holeR, y: holeY, z: zTop + 0.0015, M, name: 'Guitarra' }));
     inst.add(buildPickguard({ R: holeR, y: holeY, z: zTop + 0.0012, name: 'Guitarra' }));
     inst.add(buildBinding({ L, perfil: PERFIL_GUITARRA, zTop, s, M, name: 'Guitarra' }));
+    // Fondo de dos piezas: tira central de marquetería; botón de correa en la cola
+    const strip = mesh(new THREE.BoxGeometry(0.006 * s, L * 0.985, 0.0006 * s), M.maple, 'Guitarra_tira_fondo');
+    strip.position.set(0, L / 2, -0.0003 * s);
+    inst.add(strip);
+    const endpin = mesh(new THREE.CylinderGeometry(0.0035 * s, 0.0045 * s, 0.009 * s, 16), M.ebony, 'Guitarra_boton');
+    endpin.position.set(0, -0.004 * s, ribs / 2 + arch);
+    inst.add(endpin);
     // Puente de panza con pines y hueso
     const BR = buildBridge({ s, zTop, saddleY: yB, pinX: (i) => xs(i, spB) * 1.03, M, name: 'Guitarra' });
     inst.add(BR.group);
@@ -110,15 +117,20 @@ export const guitarra = {
     const nut = mesh(new THREE.BoxGeometry(wN * 2.1, 0.004 * s, 0.006 * s), M.ivory);
     nut.position.set(0, D, -0.001 * s);
     plane.add(nut);
-    // Mango de lomo redondeado y talón contra la caja
-    const neckT = 0.022 * s;
-    const neck = mesh(roundedBox(wN * 2.2, D - dJoin + 0.03, neckT, neckT * 0.48), M.rosewood, 'Guitarra_mango');
-    neck.position.set(0, (D + dJoin) / 2, fb.position.z - neckT / 2);
-    plane.add(neck);
-    const heelH = ribs * 0.8;
-    const heel = mesh(roundedBox(wN * 2.1, 0.045 * s, heelH, 0.012 * s), M.rosewood, 'Guitarra_talon');
-    heel.position.set(0, dJoin + 0.02 * s, fb.position.z - heelH / 2);
-    plane.add(heel);
+    // Mango en C que se engrosa hacia la caja y termina en un talón que baja hasta el fondo
+    const zf = fb.position.z;
+    const zBack = (d) => (0.002 * s - zB - d * Math.sin(phi)) / Math.cos(phi); // fondo de la caja en z del plano
+    const heelLen = 0.075 * s, dIn = dJoin - 0.012 * s;
+    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const neckDepth = (d) => (0.0205 + 0.003 * (D - d) / (D - dJoin)) * s;
+    const hk = (d) => sm(dJoin + heelLen, dJoin, d);
+    const neckG = buildNeck({
+      d0: dIn, d1: D + 0.012 * s, zf,
+      widthAt: (d) => { const t = Math.min(1, Math.max(0, (D - d) / (D - dJoin))); return (wN + (wE - wN) * t * 0.55) * 2.15 * (1 - 0.12 * hk(d)); },
+      depthAt: (d) => neckDepth(d) + (zf - zBack(d) - neckDepth(d)) * Math.pow(hk(d), 1.6),
+      narrowAt: hk,
+    });
+    plane.add(mesh(neckG, M.rosewood, 'Guitarra_mango'));
     // Pala con clavijeros 3 + 3
     const HS = buildHeadstock({ s, wNeck: wN * 2.2, zFace: fb.position.z + fbTh - 0.0025 * s, M, name: 'Guitarra' });
     HS.head.position.y = D;
@@ -134,12 +146,12 @@ export const guitarra = {
     // Cuerdas
     for (let i = 0; i < n; i++) {
       const r = (0.0005 + 0.00028 * (n - 1 - i)) * s;
-      const st = rod(strPt(i, 0), strPt(i, D), r, i < 3 ? M.copper : M.steel, 8);
+      const st = rod(strPt(i, 0), strPt(i, D), r, i < 4 ? M.copper : M.steel, 8);
       st.name = `Guitarra_cuerda_${OPENS[i]}`;
       rig(st, 'vibrar', 'scale.xz', { notas: per[i].join(','), amp: 2.2, decay: 1.1 });
       plane.add(st);
       // Tramos fijos: de la cejuela al poste de su clavijero y del hueso a su pin
-      const rr = r * 0.9, mt = i < 3 ? M.copper : M.steel;
+      const rr = r * 0.9, mt = i < 4 ? M.copper : M.steel;
       plane.add(rod(strPt(i, D), HS.post(i), rr, mt, 6));
       plane.updateMatrix();
       const pinP = BR.pin(i).applyMatrix4(plane.matrix.clone().invert());

@@ -190,3 +190,51 @@ export function buildPickguard({ R, y, z, name }) {
   pg.position.set(0, y, z + 0.0004);
   return pg;
 }
+
+/**
+ * Mango de perfil en C cargado desde la cejuela hasta la caja, que al llegar a ella crece en
+ * un talón hasta el fondo. Coordenadas del plano de las cuerdas: Y a lo largo, la cara de
+ * apoyo del diapasón en z = zf, el mango hacia −Z.
+ * widthAt(d): ancho; depthAt(d): profundidad bajo zf; narrowAt(d): 0 perfil en C, 1 talón en V.
+ */
+export function buildNeck({ d0, d1, zf, widthAt, depthAt, narrowAt, n = 90, m = 24 }) {
+  const pos = [];
+  const ring = (d) => {
+    const w = widthAt(d) / 2, h = depthAt(d), k = narrowAt(d);
+    const pts = [];
+    for (let j = 0; j <= m; j++) {
+      const a = Math.PI * j / m; // 0 → π: del canto derecho por el lomo al izquierdo
+      const sa = Math.sin(a);
+      // Lomo en C (semielipse algo llena); en el talón la sección se cierra hacia abajo
+      const x = w * Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.8) * (1 - 0.55 * k * sa);
+      const z = zf - h * Math.pow(sa, 0.85 - 0.35 * k);
+      pts.push(new THREE.Vector3(x, d, z));
+    }
+    return pts;
+  };
+  const rings = [];
+  for (let i = 0; i <= n; i++) rings.push(ring(d0 + (d1 - d0) * i / n));
+  const tri = (a, b, c) => pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  for (let i = 0; i < n; i++) {
+    const A = rings[i], B = rings[i + 1];
+    for (let j = 0; j < m; j++) { tri(A[j], A[j + 1], B[j]); tri(B[j], A[j + 1], B[j + 1]); }
+    // cara de apoyo (queda bajo el diapasón) para que el sólido cierre
+    tri(A[0], B[0], A[m]); tri(A[m], B[0], B[m]);
+  }
+  for (const [R, flip] of [[rings[0], false], [rings[n], true]]) {
+    const c = R.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / R.length);
+    for (let j = 0; j < m; j++) flip ? tri(c, R[j + 1], R[j]) : tri(c, R[j], R[j + 1]);
+    flip ? tri(c, R[0], R[m]) : tri(c, R[m], R[0]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // Orientación: que la cara del lomo en el medio mire hacia −Z
+  const mid = Math.floor(n / 2), P = g.attributes.position;
+  const idx = (mid * (m * 2 + 2) + (m / 2) * 2) * 9;
+  const v = (k) => new THREE.Vector3(P.array[idx + k * 3], P.array[idx + k * 3 + 1], P.array[idx + k * 3 + 2]);
+  if (v(1).sub(v(0)).cross(v(2).sub(v(0))).z > 0) {
+    for (let t = 0; t < P.count; t += 3) for (let c = 0; c < 3; c++) { const a = P.array[(t + 1) * 3 + c]; P.array[(t + 1) * 3 + c] = P.array[(t + 2) * 3 + c]; P.array[(t + 2) * 3 + c] = a; }
+  }
+  g.computeVertexNormals();
+  return g;
+}
