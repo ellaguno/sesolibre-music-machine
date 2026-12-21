@@ -3,6 +3,7 @@ import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
 import { PERFIL_GUITARRA, bodyGeo, outlineShape } from './cuerpos.js';
 import { stringFor } from './arco.js';
+import { buildHeadstock, buildBridge, buildRosette, buildBinding, buildPickguard } from './guitarra-detalles.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const OPENS = [40, 45, 50, 55, 59, 64];
@@ -63,15 +64,17 @@ export const guitarra = {
     const holeY = 0.66 * L, holeR = 0.085 * L;
     const hole = mesh(new THREE.CircleGeometry(holeR, 40), M.keyBlack);
     hole.position.set(0, holeY, zTop + 0.0015);
-    const rosette = mesh(new THREE.RingGeometry(holeR * 1.08, holeR * 1.3, 48), M.ebony);
-    rosette.position.set(0, holeY, zTop + 0.0016);
-    inst.add(hole, rosette);
-    const bridge = mesh(roundedBox(0.16 * s, 0.009 * s, 0.03 * s, 0.003 * s), M.ebony);
-    bridge.rotation.x = Math.PI / 2;
-    bridge.position.set(0, yB, zTop + 0.0045 * s);
-    const sad = mesh(new THREE.BoxGeometry(spB * 6.6, 0.003 * s, saddle), M.ivory);
+    inst.add(hole);
+    inst.add(buildRosette({ R: holeR, y: holeY, z: zTop + 0.0015, M, name: 'Guitarra' }));
+    inst.add(buildPickguard({ R: holeR, y: holeY, z: zTop + 0.0012, name: 'Guitarra' }));
+    inst.add(buildBinding({ L, perfil: PERFIL_GUITARRA, zTop, s, M, name: 'Guitarra' }));
+    // Puente de panza con pines y hueso
+    const BR = buildBridge({ s, zTop, saddleY: yB, pinX: (i) => xs(i, spB) * 1.03, M, name: 'Guitarra' });
+    inst.add(BR.group);
+    const sad = mesh(new THREE.BoxGeometry(spB * 6.6, 0.003 * s, saddle), M.ivory, 'Guitarra_hueso');
     sad.position.set(0, yB, zTop + saddle / 2);
-    inst.add(bridge, sad);
+    sad.rotation.z = 0.035; // compensado: más largo hacia los graves
+    inst.add(sad);
 
     const plane = new THREE.Group();
     plane.position.set(0, yB, zB);
@@ -107,20 +110,19 @@ export const guitarra = {
     const nut = mesh(new THREE.BoxGeometry(wN * 2.1, 0.004 * s, 0.006 * s), M.ivory);
     nut.position.set(0, D, -0.001 * s);
     plane.add(nut);
-    const neck = mesh(new THREE.BoxGeometry(wN * 2.2, D - dJoin + 0.03, 0.022 * s), M.rosewood);
-    neck.position.set(0, (D + dJoin) / 2, fb.position.z - 0.011 * s);
+    // Mango de lomo redondeado y talón contra la caja
+    const neckT = 0.022 * s;
+    const neck = mesh(roundedBox(wN * 2.2, D - dJoin + 0.03, neckT, neckT * 0.48), M.rosewood, 'Guitarra_mango');
+    neck.position.set(0, (D + dJoin) / 2, fb.position.z - neckT / 2);
     plane.add(neck);
-    const head = mesh(roundedBox(wN * 2.9, 0.012 * s, 0.17 * s, 0.006 * s), M.rosewood);
-    head.rotation.x = Math.PI / 2 - 0.25;
-    head.position.set(0, D + 0.085 * s, fb.position.z - 0.02 * s);
-    plane.add(head);
-    for (let i = 0; i < n; i++) {
-      const side = i < 3 ? -1 : 1, row = i % 3;
-      const peg = mesh(new THREE.CylinderGeometry(0.005 * s, 0.005 * s, 0.03 * s, 10), M.chrome);
-      peg.rotation.z = Math.PI / 2;
-      peg.position.set(side * (wN * 1.45 + 0.012 * s), D + 0.04 * s + row * 0.045 * s, fb.position.z - 0.02 * s - row * 0.011 * s);
-      plane.add(peg);
-    }
+    const heelH = ribs * 0.8;
+    const heel = mesh(roundedBox(wN * 2.1, 0.045 * s, heelH, 0.012 * s), M.rosewood, 'Guitarra_talon');
+    heel.position.set(0, dJoin + 0.02 * s, fb.position.z - heelH / 2);
+    plane.add(heel);
+    // Pala con clavijeros 3 + 3
+    const HS = buildHeadstock({ s, wNeck: wN * 2.2, zFace: fb.position.z + fbTh - 0.0025 * s, M, name: 'Guitarra' });
+    HS.head.position.y = D;
+    plane.add(HS.head);
 
     // Notas por cuerda
     const per = OPENS.map(() => []);
@@ -136,6 +138,12 @@ export const guitarra = {
       st.name = `Guitarra_cuerda_${OPENS[i]}`;
       rig(st, 'vibrar', 'scale.xz', { notas: per[i].join(','), amp: 2.2, decay: 1.1 });
       plane.add(st);
+      // Tramos fijos: de la cejuela al poste de su clavijero y del hueso a su pin
+      const rr = r * 0.9, mt = i < 3 ? M.copper : M.steel;
+      plane.add(rod(strPt(i, D), HS.post(i), rr, mt, 6));
+      plane.updateMatrix();
+      const pinP = BR.pin(i).applyMatrix4(plane.matrix.clone().invert());
+      plane.add(rod(strPt(i, 0), pinP, rr, mt, 6));
     }
     // Dedos sobre los trastes
     const railH = 0.035 * s, rest = 0.01 * s;
