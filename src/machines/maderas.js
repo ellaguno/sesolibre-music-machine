@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
+import { buildBellows } from './neumatica.js';
 
 const RANKS = [
   // instrumento, nombre en la placa, material, rango canónico
@@ -85,18 +86,8 @@ export const maderas = {
       });
     });
     // Fuelle central al frente y conducto
-    const bel = new THREE.Group();
-    bel.name = 'Maderas_fuelle';
-    bel.position.set(W / 2 + 0.05, 0.05, 0);
-    for (let k = 0; k < 7; k++) {
-      const fold = mesh(new THREE.BoxGeometry(0.42 - (k % 2) * 0.04, 0.05, 0.36 - (k % 2) * 0.04), M.leather);
-      fold.position.y = 0.025 + k * 0.05;
-      bel.add(fold);
-    }
-    const lid = mesh(new THREE.BoxGeometry(0.46, 0.03, 0.4), M.rosewood);
-    lid.position.y = 0.37;
-    bel.add(lid);
-    rig(bel, 'actividad', 'scale.y', { amp: -0.3, max: 3 });
+    const bel = buildBellows({ w: 0.42, d: 0.36, h: 0.38, folds: 4, name: 'Maderas_fuelle', amp: -0.3, max: 3 });
+    bel.position.set(W / 2 + 0.05, 0.03, 0);
     g.add(bel);
     g.add(rod(new THREE.Vector3(W / 2 + 0.05, 0.25, 0), new THREE.Vector3(W / 2 - 0.2, 0.5, 0), 0.03, M.brass, 16));
     return g;

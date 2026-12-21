@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { materials, mesh, rod, twoSided } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
+import { buildBellows } from './neumatica.js';
 
 // Pájaro autómata: ave de latón en una jaula sobre un pedestal. Abre el pico durante
 // cada llamada, gira la cabeza, infla el pecho y sacude la cola; una llave de cuerda
@@ -42,15 +43,8 @@ export const pajaro = {
     rig(key, 'girar', 'rot.x', { velocidad: 0.6 });
     g.add(key);
     // Fuelle pequeño a un lado
-    const bel = new THREE.Group();
-    bel.name = 'Pajaro_fuelle';
+    const bel = buildBellows({ w: 0.1, d: 0.07, h: 0.06, folds: 3, name: 'Pajaro_fuelle', amp: 0.6, max: 1 });
     bel.position.set(-0.2, 1.12, 0.1);
-    for (let k = 0; k < 4; k++) {
-      const f = mesh(new THREE.BoxGeometry(0.1 - (k % 2) * 0.01, 0.015, 0.07), M.leather);
-      f.position.y = 0.008 + k * 0.015;
-      bel.add(f);
-    }
-    rig(bel, 'actividad', 'scale.y', { amp: 0.6, max: 1 });
     g.add(bel);
 
     // Jaula

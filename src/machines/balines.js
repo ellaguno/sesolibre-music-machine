@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
+import { buildGauge } from './neumatica.js';
 import { lastIndexAtOrBefore } from '../core/motion.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -158,21 +159,9 @@ export const balines = {
       capT.position.set(tank.position.x, tank.position.y + dy, tank.position.z);
       g.add(capT);
     }
-    const gauge = new THREE.Group();
-    gauge.position.set(tank.position.x, BASE + 0.36, LZ + 0.045);
-    const dial = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 28), M.enamel);
-    dial.rotation.x = Math.PI / 2;
-    const rim = mesh(new THREE.TorusGeometry(0.046, 0.005, 8, 28), M.chrome);
-    gauge.add(dial, rim);
-    const needle = new THREE.Group();
-    needle.name = 'Balines_aguja';
-    needle.position.z = 0.008;
-    const nd = mesh(new THREE.BoxGeometry(0.004, 0.036, 0.002), M.paintRed);
-    nd.position.y = 0.016;
-    needle.add(nd);
-    rig(needle, 'actividad', 'rot.z', { reposo: 1.0, amp: -2.0, max: 4 });
-    gauge.add(needle);
-    g.add(gauge);
+    const gauge = buildGauge({ R: 0.042, name: 'Balines', max: 4, metal: M.chrome });
+    gauge.group.position.set(tank.position.x, BASE + 0.36, LZ + 0.045);
+    g.add(gauge.group);
 
     // Canal de retorno, inclinado hacia el elevador
     const cl = xb - xa, ang = Math.atan(slope);

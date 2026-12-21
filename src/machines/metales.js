@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { materials, mesh, rod, roundedBox, twoSided } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
+import { buildGauge, buildBellows } from './neumatica.js';
 
 function bellGeo(r, len) {
   // Campana que se abre exponencialmente desde un tubo estrecho
@@ -97,37 +98,15 @@ export const metales = {
       if (ri > 0) g.add(rod(new THREE.Vector3(width / 2 - 0.05, rows[ri - 1].y, -0.25), new THREE.Vector3(width / 2 - 0.05, row.y, -0.25), 0.03, M.brass, 16));
     });
 
-    // Fuelle de cuero (detrás) con tapa de madera: se infla con el aire en uso
-    const bel = new THREE.Group();
-    bel.name = 'Metales_fuelle';
-    bel.position.set(-width / 2 + 0.35, 0.05, -0.65);
-    for (let k = 0; k < 6; k++) {
-      const fold = mesh(new THREE.BoxGeometry(0.5 - (k % 2) * 0.04, 0.06, 0.4 - (k % 2) * 0.04), M.leather);
-      fold.position.y = 0.03 + k * 0.06;
-      bel.add(fold);
-    }
-    const lid = mesh(new THREE.BoxGeometry(0.54, 0.03, 0.44), M.rosewood);
-    lid.position.y = 0.38;
-    bel.add(lid);
-    rig(bel, 'actividad', 'scale.y', { amp: -0.35, max: 4 });
+    // Fuelle de cuero (detrás) con tapa de madera: se vacía con el aire en uso
+    const bel = buildBellows({ w: 0.5, d: 0.4, h: 0.4, folds: 4, name: 'Metales_fuelle', amp: -0.35, max: 4 });
+    bel.position.set(-width / 2 + 0.35, 0.03, -0.65);
     g.add(bel);
     g.add(rod(new THREE.Vector3(-width / 2 + 0.35, 0.3, -0.45), new THREE.Vector3(-width / 2 + 0.35, rows[0].y, -0.25), 0.03, M.brass, 16));
     // Manómetro
-    const gauge = new THREE.Group();
-    gauge.position.set(width / 2 + 0.02, height - 0.2, 0.08);
-    const face = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 40), M.enamel);
-    face.rotation.x = Math.PI / 2;
-    const rim = mesh(new THREE.TorusGeometry(0.11, 0.012, 10, 40), M.brass);
-    gauge.add(face, rim);
-    const needle = new THREE.Group();
-    needle.name = 'Metales_aguja';
-    needle.position.z = 0.02;
-    const nd = mesh(new THREE.BoxGeometry(0.006, 0.09, 0.004), M.paintRed);
-    nd.position.y = 0.04;
-    needle.add(nd);
-    rig(needle, 'actividad', 'rot.z', { reposo: 1.2, amp: -2.4, max: 5 });
-    gauge.add(needle);
-    g.add(gauge);
+    const G = buildGauge({ R: 0.1, name: 'Metales', max: 5 });
+    G.group.position.set(width / 2 + 0.02, height - 0.2, 0.08);
+    g.add(G.group);
     return g;
   },
 };

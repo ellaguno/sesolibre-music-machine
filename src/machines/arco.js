@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
 import { PERFIL_VIOLIN, bodyGeo, fHoleGeo } from './cuerpos.js';
+
+let hole = null;
+// Interior oscuro que se ve por las efes (sin brillo: es un hueco, no una pieza)
+const holeMat = () => (hole ||= new THREE.MeshStandardMaterial({ name: 'Hueco', color: 0x0a0604, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
 import { buildHead } from './voluta.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -41,10 +45,11 @@ export function buildBowed(P) {
   // Caja
   const body = mesh(bodyGeo(L, PERFIL_VIOLIN, ribs, arch), P.wood, `${P.name}_caja`);
   inst.add(body);
+  // Efes caladas: una por lado, en espejo, con las muescas a la altura del puente
   for (const sx of [-1, 1]) {
-    const f = mesh(fHoleGeo(0.16 * L, 0.025 * L), M.ebony);
-    f.position.set(sx * 0.085 * L, yB, zTop + 0.0008);
-    f.rotation.z = sx * 0.08;
+    const f = mesh(fHoleGeo(0.2 * L, sx), holeMat(), `${P.name}_efe_${sx < 0 ? 'izq' : 'der'}`);
+    f.position.set(sx * 0.088 * L, yB, zTop + 0.0006);
+    f.rotation.z = -sx * 0.06; // la parte de arriba un poco hacia el centro
     inst.add(f);
   }
   const bridge = mesh(new THREE.BoxGeometry(spB * (nStr + 0.6), bh, 0.005 * s), M.maple);

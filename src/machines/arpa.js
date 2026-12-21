@@ -71,21 +71,25 @@ export const arpa = {
 
     // Geometría en el plano de las cuerdas (XY, el público mira desde +Z)
     const dx = 0.0145, xOf = (i) => -0.02 - i * dx;
-    const yBoard = (i) => 0.44 + 0.0215 * i; // la tabla sube hacia el agudo
+    const yBoard = (i) => 0.3 + 0.0215 * i; // la tabla sube hacia el agudo
     const lenOf = (n) => 0.075 + 1.22 * Math.pow(Math.max(0, (103 - n) / 79), 1.3);
     const yTop = (i) => yBoard(i) + lenOf(strs[Math.max(0, Math.min(N - 1, i))]);
-    const colX = 0.09, colR = 0.042;
+    const colX = 0.15, colR = 0.042;
 
     // ── Caja de resonancia: tabla plana del lado de las cuerdas y lomo abombado detrás
-    const B = V(xOf(-3), yBoard(-3), 0), T = V(xOf(N + 2), yBoard(N + 2), 0);
+    // La caja baja hasta apoyarse en la base y sube más allá de la última cuerda, donde descansa el cuello
+    const iBase = (0.17 - 0.3) / 0.0215 - 0.6;
+    const B = V(xOf(iBase), yBoard(iBase), 0), T = V(xOf(N + 5), yBoard(N + 5), 0);
     const along = T.clone().sub(B).normalize();
     const back = V(-along.y, along.x, 0); // hacia abajo y afuera (lejos de las cuerdas)
     const baseTop = 0.17;
-    const wOf = (u) => 0.42 - 0.3 * u, dOf = (u) => 0.3 - 0.21 * u;
-    const nU = 40, m = 28;
+    const wOf = (u) => 0.42 - 0.3 * u, dOf = (u) => 0.3 - 0.22 * u;
+    const nU = 60, m = 28;
     const rings = [], boardRings = [];
     for (let i = 0; i <= nU; i++) {
-      const u = i / nU, c = B.clone().lerp(T, u), w = wOf(u) / 2, d = dOf(u);
+      const u = i / nU, c = B.clone().lerp(T, u);
+      const round = u < 0.9 ? 1 : Math.sqrt(Math.max(0.04, 1 - Math.pow((u - 0.9) / 0.1, 2))); // hombro redondeado
+      const w = (wOf(u) / 2) * round, d = dOf(u) * round;
       const ring = [];
       for (let j = 0; j <= m; j++) {
         const a = Math.PI * j / m, z = w * Math.cos(a), dn = d * Math.pow(Math.sin(a), 0.75);
@@ -115,20 +119,20 @@ export const arpa = {
 
     // ── Base con pedales
     const base = mesh(roundedBox(0.56, baseTop - 0.04, 0.46, 0.025), M.maple, 'Arpa_base');
-    base.position.set(-0.12, 0.04 + (baseTop - 0.04) / 2, 0);
+    base.position.set(-0.02, 0.04 + (baseTop - 0.04) / 2, 0);
     g.add(base);
     const trim = mesh(roundedBox(0.58, 0.018, 0.48, 0.008), X.gold);
-    trim.position.set(-0.12, baseTop - 0.006, 0);
+    trim.position.set(-0.02, baseTop - 0.006, 0);
     g.add(trim);
-    for (const [fx, fz] of [[-0.36, -0.19], [-0.36, 0.19], [0.12, -0.19], [0.12, 0.19]]) {
+    for (const [fx, fz] of [[-0.26, -0.19], [-0.26, 0.19], [0.22, -0.19], [0.22, 0.19]]) {
       const foot = mesh(lathe([[0, 0], [0.03, 0.004], [0.034, 0.02], [0.026, 0.04], [0, 0.04]], 20), X.gold);
       foot.position.set(fx, 0, fz);
       g.add(foot);
     }
     // Siete pedales: re do si a la izquierda, mi fa sol la a la derecha; cada uno en su ranura
-    const pedals = [-0.31, -0.255, -0.2, -0.06, -0.005, 0.05, 0.105];
+    const pedals = [-0.21, -0.155, -0.1, 0.04, 0.095, 0.15, 0.205];
     const slot = mesh(new THREE.BoxGeometry(0.5, 0.07, 0.006), M.darkSteel);
-    slot.position.set(-0.11, 0.1, 0.233);
+    slot.position.set(-0.01, 0.1, 0.233);
     g.add(slot);
     for (const px of pedals) {
       const p = new THREE.Group();
@@ -172,7 +176,7 @@ export const arpa = {
     // ── Cuello en S: borde de abajo sigue la punta de las cuerdas
     const lower = [V(colX - colR * 0.2, yTop(0) + 0.06, 0)];
     for (let i = 0; i < N; i += Math.max(1, Math.round(N / 12))) lower.push(V(xOf(i), yTop(i) + 0.012, 0));
-    lower.push(V(xOf(N - 1), yTop(N - 1) + 0.012, 0), V(xOf(N + 1.5), yBoard(N + 2) + 0.03, 0));
+    lower.push(V(xOf(N - 1), yTop(N - 1) + 0.012, 0), V(xOf(N + 2.2), yBoard(N + 2.2) + 0.01, 0), V(xOf(N + 3.4), yBoard(N + 3.4) - 0.035, 0)); // el hombro se hunde en la caja
     const lowC = new THREE.CatmullRomCurve3(lower, false, 'centripetal').getSpacedPoints(60);
     const up = (p, i) => {
       const u = i / 60;

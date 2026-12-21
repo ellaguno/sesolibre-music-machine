@@ -31,11 +31,36 @@ export function bodyGeo(L, perfil, ribs, arch) {
   return g; // de z = 0 (fondo) a z = ribs + 2·arch (tapa)
 }
 
-// Efe (f-hole) estilizada como ranura delgada en forma de S.
-export function fHoleGeo(h, w) {
-  const c = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-w, -h / 2, 0), new THREE.Vector3(-w * 0.2, -h * 0.25, 0), new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(w * 0.2, h * 0.25, 0), new THREE.Vector3(w, h / 2, 0),
-  ]);
-  return new THREE.TubeGeometry(c, 24, h * 0.035, 6);
+// Efe (f-hole) del lado derecho (x hacia afuera, y hacia el mástil), de alto h: ojo de arriba
+// chico que mira hacia el centro, ojo de abajo más grande hacia afuera, tallo en S que se
+// ensancha al medio y las dos muescas a la altura del puente. side = −1 la refleja (lado izquierdo).
+export function fHoleGeo(h, side = 1) {
+  const pts = [[-0.12, 0.465], [-0.05, 0.475], [0.0, 0.42], [0.012, 0.25], [0.0, 0.05], [-0.01, -0.12], [0.01, -0.32], [0.075, -0.445], [0.16, -0.47]]
+    .map(([x, y]) => new THREE.Vector3(x * h, y * h, 0));
+  const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const n = 60, L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = c.getPointAt(t), tg = c.getTangentAt(t);
+    const w = h * (0.008 + 0.034 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.08) / 0.84))), 1.4));
+    const nx = -tg.y, ny = tg.x;
+    L.push(new THREE.Vector2(p.x + nx * w, p.y + ny * w));
+    R.push(new THREE.Vector2(p.x - nx * w, p.y - ny * w));
+  }
+  const shapes = [new THREE.Shape([...L, ...R.reverse()])];
+  const eye = (x, y, r) => { const e = new THREE.Shape(); e.absarc(x * h, y * h, r * h, 0, Math.PI * 2, false); return e; };
+  shapes.push(eye(-0.12, 0.465, 0.042), eye(0.16, -0.47, 0.058));
+  // Muescas: dos cortes finos a los lados del tallo, a la mitad (donde va el puente)
+  const mid = c.getPointAt(0.5), tg = c.getTangentAt(0.5), nx = -tg.y, ny = tg.x;
+  for (const sg of [-1, 1]) {
+    const base = new THREE.Vector2(mid.x + sg * nx * h * 0.03, mid.y + sg * ny * h * 0.03);
+    const tip = new THREE.Vector2(mid.x + sg * nx * h * 0.085, mid.y + sg * ny * h * 0.085);
+    const half = new THREE.Vector2(tg.x, tg.y).multiplyScalar(h * 0.008);
+    shapes.push(new THREE.Shape([base.clone().add(half), tip, base.clone().sub(half)]));
+  }
+  if (side < 0) for (const sh of shapes) {
+    // reflejar en x manteniendo el sentido del contorno
+    const p = sh.getPoints(48).map((q) => new THREE.Vector2(-q.x, q.y)).reverse();
+    sh.curves = []; sh.setFromPoints(p);
+  }
+  return new THREE.ShapeGeometry(shapes, 24);
 }
