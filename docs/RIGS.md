@@ -16,6 +16,8 @@ El programa se encarga del tiempo.
 
    | Archivo | Máquina | Toca |
    |---|---|---|
+   | `campanas.glb` | Campanas tubulares | campanas tubulares |
+   | `balines.glb` | Máquina de balines | glockenspiel, vibráfono |
    | `marimba.glb` | Marimba de levas | marimba, xilófono, vibráfono, glockenspiel |
    | `bajo.glb` | Bajo de riel | contrabajo |
    | `bateria.glb` | Batería de pistones | batería (canal 10) |
@@ -105,7 +107,7 @@ Todas las propiedades llevan el prefijo `smm_` (`smm_reposo`, `smm_carga`…).
 
 | Propiedad | Significado |
 |---|---|
-| `smm_maquina` | Identificador (`balines`, `marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
+| `smm_maquina` | Identificador (`campanas`, `balines`, `marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
 | `smm_acepta` | Solo informativo: qué instrumentos le asigna el programa. |
 
 ### Máquina de balines

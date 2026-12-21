@@ -9,6 +9,7 @@
     "demo": "node tools/make-demo.js && node tools/make-demo-fragua.js && node tools/orquestar-villancicos.js",
     "build:web": "node tools/build-web.js",
     "pages": "node tools/publicar-pages.js",
+    "modelo:campanas": "node tools/sculta-campanas.js",
     "escenarios": "node tools/bajar-escenarios.js"
   },
   "dependencies": {

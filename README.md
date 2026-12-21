@@ -133,7 +133,8 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 
 | Máquina | Mecánica | Sonido |
 |---|---|---|
-| Máquina de balines | Barras de acero (latón las alteradas) colgadas de una viga; un cañón neumático por barra dispara un balín que vuela en parábola y la golpea justo en la nota. El balín rebota, cae al canal inclinado, rueda hasta el elevador de aire, sube por un tubo de vidrio y vuelve a la tolva | Glockenspiel, vibráfono o campanas reales; soplo de cada disparo y chasquido del balín al caer en el canal |
+| Campanas tubulares | 18 tubos de acero (do4–fa5) colgados de dos rieles por argollas de latón, las naturales al frente y las alteradas atrás. Cada tubo tiene un martillo de cuero movido por un solenoide que se carga, pega en el collar justo en la nota, y el tubo queda meciéndose como péndulo. Modelada con [Sculta](https://github.com/wrong-nebula/sculta) (ver abajo) | Campanas tubulares (program 14 de GM) |
+| Máquina de balines | Barras de acero (latón las alteradas) colgadas de una viga; un cañón neumático por barra dispara un balín que vuela en parábola y la golpea justo en la nota. El balín rebota, cae al canal inclinado, rueda hasta el elevador de aire, sube por un tubo de vidrio y vuelve a la tolva | Glockenspiel o vibráfono reales; soplo de cada disparo y chasquido del balín al caer en el canal |
 | Marimba de levas | Un martillo por barra, en dos ejes; volante en la caja de levas | Marimba o xilófono reales |
 | Bajo de riel | Carro con banda y poleas que viaja a la cuerda, se inclina por inercia y pulsa | Contrabajo pizzicato real y crujidos en los saltos largos |
 | Batería de pistones | Pistones neumáticos (bombo, caja, toms), brazos para hihat y platillo | Caja, toms, platillo y pandero reales; bombo y hi-hat sintéticos; siseo neumático antes de cada golpe |
@@ -150,7 +151,17 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 
 Cada máquina se puede rehacer en Blender sin programar: **Rigs base para artistas** escribe `rigs/<máquina>.glb`, se edita con el panel de `blender/rig_kit.py` y se exporta a `public/maquinas/<máquina>.glb`, que el visor usa en lugar del modelo procedural. Guía completa: [docs/RIGS.md](docs/RIGS.md).
 
-`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). También orquesta cuatro villancicos de dominio público del Mutopia Project (`tools/orquestar-villancicos.js`, créditos en [public/obras/villancicos/LEEME.md](public/obras/villancicos/LEEME.md)): separa las cuatro voces corales, las reparte entre violín, flauta, corno, chelo, contrabajo, marimba, teclado, campanitas (glockenspiel, para la máquina de balines) y mirlo, y toca dos estrofas, la segunda con todo el conjunto. En el visor se eligen en **Obra demo**, o con `?demo=fragua`, `?demo=primera-noel`, `?demo=villancico-willis`, `?demo=nuz-my-dzis` o `?demo=kontakion` en la dirección.
+### Modelos con Sculta
+
+Algunas piezas se modelan con [Sculta](https://github.com/wrong-nebula/sculta), un modelador 3D por guion (booleanas, biseles, roscas, perfiles de revolución) que escribe GLB. Se usa como herramienta externa (es GPL-3.0; los modelos que produce son nuestros y no se incluye su código en el visor). La primera es la de campanas tubulares:
+
+```bash
+npm run modelo:campanas   # tools/sculta-campanas.js → modelos/campanas.sculta → public/modelos/campanas.glb
+```
+
+El generador toma las medidas de `src/machines/campanas-layout.js`, el mismo archivo con que `src/machines/campanas.js` arma los pivotes del vaivén y de los martillos y les pone su rig por el nombre de cada pieza (`Campanas_tubo_<nota>`, `Campanas_cabeza_<nota>`…). Usa `npx sculta-3d`, o `SCULTA=/ruta/a/sculta.mjs` si ya está instalado.
+
+`npm run demo` regenera las dos obras demo originales: *Engranajes*, orquestal (`tools/make-demo.js`), y *La fragua*, de cámara, para teclado, guitarra, violín, chelo y mirlo (`tools/make-demo-fragua.js`). También orquesta cuatro villancicos de dominio público del Mutopia Project (`tools/orquestar-villancicos.js`, créditos en [public/obras/villancicos/LEEME.md](public/obras/villancicos/LEEME.md)): separa las cuatro voces corales, las reparte entre violín, flauta, corno, chelo, contrabajo, marimba, teclado, campanitas (glockenspiel, para la máquina de balines), campanas tubulares (en la última estrofa) y mirlo, y toca dos estrofas, la segunda con todo el conjunto. En el visor se eligen en **Obra demo**, o con `?demo=fragua`, `?demo=primera-noel`, `?demo=villancico-willis`, `?demo=nuz-my-dzis` o `?demo=kontakion` en la dirección.
 
 Las máquinas se acomodan solas en filas según las que use cada obra (`layoutMachines` en `src/machines/index.js`).
 

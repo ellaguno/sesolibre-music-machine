@@ -11,9 +11,10 @@ import { piano } from './piano.js';
 import { violin, chelo } from './arco.js';
 import { guitarra } from './guitarra.js';
 import { balines } from './balines.js';
+import { campanas } from './campanas.js';
 
 // Orden = prioridad: la primera máquina que acepta un instrumento se lo queda.
-export const MACHINES = [balines, marimba, railbass, pistondrums, piano, violin, chelo, guitarra, cuerdas, metales, maderas, pajaro];
+export const MACHINES = [campanas, balines, marimba, railbass, pistondrums, piano, violin, chelo, guitarra, cuerdas, metales, maderas, pajaro];
 
 export const accepts = (def, inst) => (typeof def.accepts === 'function' ? def.accepts(inst) : def.accepts.includes(inst));
 export const machineFor = (inst) => MACHINES.find((d) => accepts(d, inst)) || null;
@@ -38,6 +39,13 @@ export async function loadOverrides() {
   if (!import.meta.env.DEV) {
     try { const r = await fetch(`${import.meta.env.BASE_URL}maquinas/lista.json`); only = r.ok ? await r.json() : []; } catch { only = []; }
   }
+  // Modelos propios de una máquina (hechos con Sculta, public/modelos/): el constructor los usa
+  await Promise.all(MACHINES.filter((def) => def.model && !def.modelScene).map(async (def) => {
+    try {
+      const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}modelos/${def.model}`);
+      def.modelScene = gltf.scene;
+    } catch (e) { console.warn(`No se pudo cargar modelos/${def.model}`, e); }
+  }));
   await Promise.all(MACHINES.filter((def) => !only || only.includes(def.id)).map(async (def) => {
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}maquinas/${def.id}.glb`);

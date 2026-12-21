@@ -40,7 +40,7 @@ function flight(M, I) {
 export const balines = {
   id: 'balines',
   name: 'Máquina de balines',
-  accepts: ['glockenspiel', 'vibrafono', 'campanas'],
+  accepts: ['glockenspiel', 'vibrafono'],
   canonical: [72, 96],
   row: 2, hint: 0.35,
   focus: [0.1, 1.0, 0.1],
