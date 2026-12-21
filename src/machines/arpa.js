@@ -50,7 +50,7 @@ export const arpa = {
   name: 'Arpa de pedales',
   accepts: ['arpa'],
   canonical: [24, 103],
-  row: 2, hint: -1, // al fondo, a la izquierda, como en la orquesta
+  row: 2, hint: -0.3, // al fondo, a la izquierda del centro (junto a las campanas)
   focus: [-0.3, 1.0, 0],
   dist: 3.2,
   build(notes) {

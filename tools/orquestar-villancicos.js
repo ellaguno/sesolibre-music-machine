@@ -83,6 +83,22 @@ function orquestar(pieza) {
       while (note < 60) note += 12;
       add('campanas', { ...n, note, len: Math.max(n.len, 2) }, off, dyn(n, off, 0.6));
     }
+    // Arpa: el acorde de las cuatro voces en cada ataque del bajo (con el bajo doblado a la
+    // octava grave). En las primeras estrofas se rasguea de abajo arriba; en la última, si el
+    // acorde dura un tiempo o más, se quiebra en arpegio de corcheas que sube y baja.
+    for (const b of V.B) {
+      const at = b.beat + 0.01;
+      const sounding = (v) => V[v].find((n) => n.beat <= at && n.beat + n.len > at)?.note;
+      const chord = [...new Set([b.note - 12, b.note, sounding('T'), sounding('A'), sounding('S')].filter((x) => x != null))].sort((x, y) => x - y);
+      if (full && b.len >= 1) {
+        const up = [...chord, ...chord.slice(1, -1).reverse()];
+        for (let k = 0, t = 0; t < b.len - 0.01; k++, t += 0.5) {
+          add('arpa', { beat: b.beat + t, len: 1.2, note: up[k % up.length] }, off, dyn(b, off + t, 0.5 + (k % up.length === 0 ? 0.06 : 0)));
+        }
+      } else {
+        chord.forEach((note, k) => add('arpa', { beat: b.beat + k * 0.06, len: Math.max(0.8, b.len), note }, off, dyn(b, off, mid ? 0.5 : 0.56)));
+      }
+    }
     if (full) {
       // El teclado acompaña con las cuatro voces y el mirlo canta en las cadencias.
       for (const v of ['S', 'A', 'T', 'B']) for (const n of V[v]) add('piano', n, off, dyn(n, off, 0.42));
@@ -103,6 +119,7 @@ function orquestar(pieza) {
       { name: 'Teclado', ch: 6, program: 0, notes: T.piano },
       { name: 'Campanitas', ch: 8, program: 9, notes: T.campanitas ?? [] },
       { name: 'Campanas tubulares', ch: 10, program: 14, notes: T.campanas ?? [] },
+      { name: 'Arpa', ch: 11, program: 46, notes: T.arpa ?? [] },
       { name: 'Mirlo', ch: 7, program: 123, notes: T.mirlo ?? [] },
     ].filter((t) => t.notes.length),
   });
