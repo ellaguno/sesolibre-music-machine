@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { materials, mesh, rod, roundedBox } from '../scene/materials.js';
 import { rig } from '../rig/channels.js';
 import { PERFIL_VIOLIN, bodyGeo, fHoleGeo } from './cuerpos.js';
+import { buildHead } from './voluta.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -74,24 +75,15 @@ export function buildBowed(P) {
   fb.position.z = -gap - fbTh - Math.abs(archZ(xs(0, spB))) * 0.3;
   plane.add(fb);
   const dBody = (L - yB) / Math.cos(plane.rotation.x);
-  const neck = mesh(new THREE.BoxGeometry(wN * 1.7, D - dBody + 0.02 * s, 0.03 * s), P.wood);
-  neck.position.set(0, (D + dBody) / 2, fb.position.z - 0.015 * s);
+  // Mango de lomo redondeado bajo el diapasón
+  const neckT = 0.055 * L;
+  const neck = mesh(roundedBox(wN * 1.7, D - dBody + 0.02 * s, neckT, neckT * 0.45), P.wood, `${P.name}_mango`);
+  neck.position.set(0, (D + dBody) / 2, fb.position.z - neckT / 2);
   plane.add(neck);
-  // Clavijero y voluta
-  const box = mesh(new THREE.BoxGeometry(wN * 1.6, 0.11 * s, 0.03 * s), P.wood);
-  box.position.set(0, D + 0.055 * s, fb.position.z - 0.005 * s);
-  box.rotation.x = -0.35;
-  plane.add(box);
-  const scroll = mesh(new THREE.TorusGeometry(0.017 * s, 0.008 * s, 10, 24, Math.PI * 1.7), P.wood);
-  scroll.rotation.y = Math.PI / 2;
-  scroll.position.set(0, D + 0.12 * s, fb.position.z - 0.02 * s);
-  plane.add(scroll);
-  for (let i = 0; i < nStr; i++) {
-    const peg = mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, wN * 3.4, 8), M.ebony);
-    peg.rotation.z = Math.PI / 2;
-    peg.position.set(0, D + 0.02 * s + i * 0.022 * s, fb.position.z - 0.005 * s - i * 0.006 * s);
-    plane.add(peg);
-  }
+  // Clavijero, voluta y clavijas (voluta.js)
+  const H = buildHead({ wNut: wN * 1.7, depth: -fb.position.z + neckT, tilt: 0.3, nStr, wood: P.wood, ebony: M.ebony, name: P.name });
+  H.head.position.set(0, D, 0);
+  plane.add(H.head);
 
   // Notas de cada cuerda
   const perString = opens.map(() => []);
@@ -114,8 +106,9 @@ export function buildBowed(P) {
     st.name = `${P.name}_cuerda_${opens[i]}`;
     rig(st, 'vibrar', 'scale.xz', { notas: perString[i].join(','), amp: 1.8, decay: P.decay ?? 0.5 });
     plane.add(st);
-    // tramo puente-cordal (fijo)
+    // tramo puente-cordal y de la cejuela a su clavija (fijos)
     plane.add(rod(a, V(xs(i, spB * 0.55), -0.2 * L, -bh * 0.75), r, strMat(i), 6));
+    plane.add(rod(b, H.pegPoint(i, xs(i, spN)), r, strMat(i), 6));
   }
 
   // Dedos: una fila por cuerda en un riel por encima de ella
