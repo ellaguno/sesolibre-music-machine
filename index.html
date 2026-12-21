@@ -74,6 +74,22 @@
     body.web.sin-export #export { display: none !important; }
     #insts select { width: auto; max-width: 190px; padding: 2px 4px; font-size: 12px; }
     #info li.user { color: var(--fg); }
+    #partFranja { position: fixed; left: 14px; right: 14px; bottom: 92px; overflow: hidden; z-index: 4; border-radius: 10px; background: rgba(250,247,238,0.9); box-shadow: 0 4px 18px rgba(0,0,0,0.35); }
+    body.limpia #partFranja { bottom: 14px; }
+    body.taller #partFranja, body.editando #partFranja, body.con-franja #hint { display: none; }
+    #partFranjaIn { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: #333; font-size: 13px; padding: 0; white-space: nowrap; }
+    #partFranjaCursor { position: absolute; left: 30%; top: 0; bottom: 0; width: 2px; background: rgba(232,89,12,0.65); pointer-events: none; }
+    #partFranjaClave { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: linear-gradient(90deg, rgba(250,247,238,1) 85%, rgba(250,247,238,0)); padding-right: 14px; }
+    #partSel { width: auto; position: absolute; right: 8px; top: 4px; z-index: 2; font-size: 11px; padding: 1px 4px; background: rgba(255,255,255,0.75); color: #333; border: 1px solid #c9bfa8; border-radius: 5px; }
+    .suena, .suena * { fill: #e8590c !important; stroke: #e8590c !important; }
+    #partPagina { position: fixed; inset: 0; z-index: 40; overflow: auto; background: #f7f3ea; color: #222; }
+    #partPaginaHead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: #ebe3d1; border-bottom: 1px solid #d5cab2; font-size: 13px; }
+    #partPaginaHead span { color: #776d5c; flex: 1; }
+    #partPaginaHead select { width: auto; color: #333; background: #fff8; border: 1px solid #c9bfa8; }
+    #partPaginaHead button { color: #333; background: #fff8; border: 1px solid #c9bfa8; }
+    #partPaginaWrap { position: relative; margin: 8px 20px 40px; }
+    #partPaginaIn { cursor: pointer; }
+    #partPaginaCursor { position: absolute; width: 2px; background: rgba(232,89,12,0.6); pointer-events: none; }
     #hint { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 12px; }
   </style>
 </head>
@@ -88,6 +104,8 @@
   <div id="tools" class="panel">
     <label style="display:flex;justify-content:space-between;align-items:center">Cámara<button id="ocultar" title="Ocultar los paneles (tecla H)" style="padding:2px 7px;font-size:13px;line-height:1">⤢</button></label>
     <div class="seg" id="camSeg"><button data-v="libre">Libre</button><button data-v="cine" class="on">Cine</button></div>
+    <label title="Tecla P: cambia de vista">Partitura</label>
+    <div class="seg" id="partSeg"><button data-v="off" class="on">No</button><button data-v="franja">Franja</button><button data-v="pagina">Página</button></div>
     <label>Obra demo</label>
     <select id="demoSel"></select>
     <button id="openMidi">Abrir MIDI…</button>
@@ -171,6 +189,11 @@
     </div>
     <canvas id="edRoll"></canvas>
     <div class="note">Clic: seleccionar (Mayús suma) · arrastrar: mover · borde derecho: alargar · doble clic: nota nueva · recuadro: seleccionar varias · franja de abajo: fuerza · Supr, Ctrl+Z, Ctrl+A, Ctrl+C/V, flechas · rueda: subir/bajar, Mayús+rueda: tiempo, Ctrl+rueda: zoom, Alt+rueda: alto de fila</div>
+  </div>
+  <div id="partFranja" hidden><select id="partSel" title="Qué parte se ve en la franja"></select><div id="partFranjaIn"></div><div id="partFranjaClave"></div><i id="partFranjaCursor"></i></div>
+  <div id="partPagina" hidden>
+    <div id="partPaginaHead"><b>Partitura</b><span>Sonido real (sin transportar) · clic en un compás para saltar ahí · espacio: tocar/pausa · P: cambiar de vista</span><select id="partZoom" title="Tamaño"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.2">120 %</option></select><button id="partPaginaClose" title="Cerrar">✕</button></div>
+    <div id="partPaginaWrap"><div id="partPaginaIn"></div><i id="partPaginaCursor"></i></div>
   </div>
   <button id="mostrar" title="Mostrar los paneles (tecla H)">☰</button>
   <div id="hint">Espacio: tocar/pausa · arrastra un .mid o una imagen aquí · clic en la partitura para saltar</div>

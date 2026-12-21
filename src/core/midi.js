@@ -29,6 +29,8 @@ export function parseMidi(bytes) {
       if (status === 0xff) {
         const mt = data[p++], ml = vlq(), mstart = p;
         if (mt === 0x51) events.push({ tick, kind: 'tempo', usPerBeat: (data[p] << 16) | (data[p + 1] << 8) | data[p + 2] });
+        else if (mt === 0x58) events.push({ tick, kind: 'timesig', num: data[p], den: 2 ** data[p + 1] });
+        else if (mt === 0x59) events.push({ tick, kind: 'keysig', sf: (data[p] << 24) >> 24, mi: data[p + 1] });
         else if (mt === 0x03) name = new TextDecoder().decode(data.subarray(p, p + ml));
         p = mstart + ml;
       } else if (status === 0xf0 || status === 0xf7) {
@@ -141,11 +143,13 @@ export function writeMidi({ bpm = 120, division = 480, tracks }) {
 // cambios de programa y tempo. Se pierden controladores y pitch bend, que el visor no usa.
 export function midiToDoc(midi) {
   let id = 0;
-  const tempos = [];
+  const tempos = [], timeSigs = [], keySigs = [];
   const tracks = midi.tracks.map((tr) => {
     const open = new Map(), notes = [], programs = [];
     for (const e of tr.events) {
       if (e.kind === 'tempo') tempos.push({ tick: e.tick, usPerBeat: e.usPerBeat });
+      else if (e.kind === 'timesig') timeSigs.push({ tick: e.tick, num: e.num, den: e.den });
+      else if (e.kind === 'keysig') keySigs.push({ tick: e.tick, sf: e.sf, mi: e.mi });
       else if (e.kind === 'program') programs.push({ tick: e.tick, ch: e.ch, program: e.program });
       else if (e.kind === 'on') {
         const k = e.ch * 128 + e.note;
@@ -161,7 +165,9 @@ export function midiToDoc(midi) {
   });
   tempos.sort((a, b) => a.tick - b.tick);
   if (!tempos.length || tempos[0].tick > 0) tempos.unshift({ tick: 0, usPerBeat: 500000 });
-  return { division: midi.division, tempos, tracks, nextId: id + 1 };
+  timeSigs.sort((a, b) => a.tick - b.tick);
+  keySigs.sort((a, b) => a.tick - b.tick);
+  return { division: midi.division, tempos, timeSigs, keySigs, tracks, nextId: id + 1 };
 }
 
 // Conversión ticks ↔ segundos según el mapa de tempo del documento.
@@ -189,6 +195,8 @@ export function writeDoc(doc) {
   doc.tracks.forEach((tr, ti) => {
     const ev = [];
     if (ti === 0) for (const tp of doc.tempos) ev.push({ tick: tp.tick, o: 0, b: [0xff, 0x51, 3, (tp.usPerBeat >> 16) & 255, (tp.usPerBeat >> 8) & 255, tp.usPerBeat & 255] });
+    if (ti === 0) for (const ts of doc.timeSigs || []) ev.push({ tick: ts.tick, o: 0, b: [0xff, 0x58, 4, ts.num, Math.round(Math.log2(ts.den)), 24, 8] });
+    if (ti === 0) for (const ks of doc.keySigs || []) ev.push({ tick: ks.tick, o: 0, b: [0xff, 0x59, 2, ks.sf & 255, ks.mi] });
     for (const p of tr.programs) ev.push({ tick: p.tick, o: 1, b: [0xc0 | p.ch, p.program] });
     for (const n of tr.notes) {
       const tick = Math.max(0, Math.round(n.tick)), len = Math.max(1, Math.round(n.len));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { parseMidi, midiToScore } from './core/midi.js';
+import { createPartitura } from './partitura.js';
 import { buildPerformance } from './core/performance.js';
 import { RealtimePlayer, prepare } from './audio/engine.js';
 import { Bank } from './audio/bank.js';
@@ -105,6 +106,7 @@ async function load(bytes, name, keepT = false, fromEditor = false) {
   for (const sel of $('insts').querySelectorAll('select[data-part]')) sel.value = state.partInst[sel.dataset.part] || '';
   perf.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   drawRoll();
+  partitura.setSource(bytes, Object.fromEntries(perf.parts.map((p) => [p.key, p.name || p.what])));
 }
 
 // Selector del instrumento de cada pista: "automático" (lo que dice el MIDI) o cualquiera del banco.
@@ -229,6 +231,15 @@ function segmented(id, fn) {
     fn(b.dataset.v);
   });
 }
+// Partitura: franja que corre sobre la escena o página completa (tecla P)
+const partitura = createPartitura({ getT: () => state.t, seek: (t) => seek(t), title: () => $('piece').textContent });
+segmented('partSeg', (v) => partitura.setMode(v));
+const PART_MODES = ['off', 'franja', 'pagina'];
+addEventListener('keydown', (e) => {
+  if ((e.key === 'p' || e.key === 'P') && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey)
+    partitura.setMode(PART_MODES[(PART_MODES.indexOf(partitura.mode) + 1) % 3]);
+});
+partitura.setMode(new URLSearchParams(location.search).get('partitura') || localStorage.getItem('smm_partitura') || 'off');
 segmented('camSeg', (v) => {
   state.camMode = v;
   if (v === 'libre') { camera.fov = 40; camera.updateProjectionMatrix(); controls.target.set(0, 0.8, 0); }
@@ -433,6 +444,7 @@ function frame() {
       if (state.t >= perf.duration) { player.stop(); state.t = perf.duration; $('play').textContent = '▶'; }
     }
     perf.update(state.t);
+    partitura.update();
     stage.syncVideo(state.t, player.playing);
     if (state.camMode === 'cine') state.cine.apply(camera, state.t);
     $('time').textContent = `${fmt(state.t)} / ${fmt(perf.duration)}`;
