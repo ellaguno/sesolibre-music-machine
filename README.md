@@ -127,7 +127,7 @@ Cómo se elige qué suena:
 - **Mezcla:** panorama de orquesta vista desde el público y reverberación de sala, con más envío para cuerdas y aves.
 - **Aves:** cada canto se recortó en llamadas sueltas que se disparan como notas, afinadas como máximo ±4 semitonos. Program 123 de GM o una pista llamada "Mirlo", "Pájaro", etc.
 
-Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina (piano, arpa, percusión orquestal suelta) aparecen como "solo sonido".
+Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina (percusión orquestal suelta) aparecen como "solo sonido".
 
 ### Máquinas
 
@@ -146,6 +146,7 @@ Cada parte muestra en el visor qué máquina la toca; las que no tienen máquina
 | Violín autómata | Dedos de latón en rieles sobre cada cuerda; arco en un yugo que gira para cambiar de cuerda, se apoya y frota; púas para el pizzicato | Violín solista (sus, stac, trem, pizz) |
 | Chelo autómata | La misma mecánica, a tamaño de chelo, con pica al suelo | Chelos |
 | Guitarra de atril | Guitarra inclinada hacia el público: dedos que pisan los trastes y una púa por cuerda sobre la boca | Guitarra acústica Martin HD28 (CC0) |
+| Arpa de pedales | Arpa de concierto: caja inclinada con bocas en el dorso, cuello en S, columna acanalada con corona y base con siete pedales; cuerdas diatónicas (do rojas, fa azules), los sostenidos pulsan la natural de abajo como al subir el pedal. Un dedo de fieltro por cuerda, en un riel curvo, la pulsa y la cuerda vibra | Arpa |
 
 ### Rigs para artistas
 

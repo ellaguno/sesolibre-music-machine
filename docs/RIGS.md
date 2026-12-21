@@ -25,6 +25,7 @@ El programa se encarga del tiempo.
 | `violin.glb` | Violín autómata | violín solista |
 | `chelo.glb` | Chelo autómata | chelos |
 | `guitarra.glb` | Guitarra de atril | guitarra |
+| `arpa.glb` | Arpa de pedales | arpa |
 | `cuerdas.glb` | Telar de arcos | violines y violas (sección) |
    | `metales.glb` | Fanfarria neumática | trompeta, corno, trombón, tuba |
    | `maderas.glb` | Calíope de maderas | flautín, flauta, oboe, clarinete, fagot |
@@ -107,7 +108,7 @@ Todas las propiedades llevan el prefijo `smm_` (`smm_reposo`, `smm_carga`…).
 
 | Propiedad | Significado |
 |---|---|
-| `smm_maquina` | Identificador (`campanas`, `balines`, `marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
+| `smm_maquina` | Identificador (`campanas`, `balines`, `marimba`, `bajo`, `bateria`, `piano`, `violin`, `chelo`, `guitarra`, `arpa`, `cuerdas`, `metales`, `maderas`, `pajaro`). Define el nombre del archivo al exportar. |
 | `smm_acepta` | Solo informativo: qué instrumentos le asigna el programa. |
 
 ### Máquina de balines
