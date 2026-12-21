@@ -369,6 +369,29 @@ function done(text, dir, extra = '') {
   el.append(b);
 }
 
+// En local, después de exportar: Blender arma la escena completa y la guarda como <obra>.blend
+// junto a los archivos (luces, cámara, efectos, escenario y audio ya puestos).
+async function makeBlend(project) {
+  const line = document.createElement('div');
+  line.className = 'blend';
+  $('status').append(line);
+  const say = (t) => { line.textContent = t; };
+  let j;
+  try {
+    j = await (await fetch('/api/blend', { method: 'POST', body: JSON.stringify({ project }) })).json();
+  } catch { return say(''); }
+  if (j.estado === 'sin-blender') return say('Para tener también un .blend listo para abrir, instala Blender (o indica su ruta con BLENDER=… al arrancar el visor).');
+  if (j.error) return say(`No se generó el .blend: ${j.error}`);
+  const t0 = Date.now();
+  while (j.estado === 'trabajando') {
+    say(`Generando ${project}.blend con Blender… ${Math.round((Date.now() - t0) / 1000)} s (puedes seguir usando el visor)`);
+    await new Promise((r) => setTimeout(r, 2000));
+    try { j = await (await fetch(`/api/blend?project=${encodeURIComponent(project)}`)).json(); } catch { break; }
+  }
+  if (j.estado === 'listo') say(`También quedó ${j.path} (${j.segundos} s): ábrelo con doble clic; ya trae escena, cámara, luces, efectos y audio.`);
+  else say('No se pudo generar el .blend (ver la consola del servidor). Se puede hacer a mano: blender -b -P blender/render.py -- --dir export/' + project + ' --out export/' + project + ' --save-blend');
+}
+
 $('export').onclick = async () => {
   if (!state.perf || state.busy) return;
   state.busy = true;
@@ -376,8 +399,11 @@ $('export').onclick = async () => {
   try {
     const r = await exportForBlender({ perf: state.perf, bank, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
     if (!r.dir) status(`Listo: ${r.frames} cuadros. Se descargó ${state.project}_blender.zip (escena.glb, audio.wav, meta.json, creditos.txt). Descomprímelo y renderiza con blender/render.py del proyecto: --dir la carpeta ${state.project}.`);
-    else done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
-      `Para el video: blender -b -P blender/render.py -- --dir export/${state.project}  (o --save-blend para un .blend)`);
+    else {
+      done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
+        `Para el video: blender -b -P blender/render.py -- --dir export/${state.project}`);
+      makeBlend(state.project);
+    }
   } catch (err) {
     console.error(err);
     status(`Error al exportar: ${err.message}`);
