@@ -11,3 +11,5 @@ dist-web/
 web/
 public/escenarios/
 public/biblioteca/
+dist-escritorio/
+release/

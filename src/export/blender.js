@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOCAL } from '../local.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { renderWav } from '../audio/engine.js';
 import { CINE_FOV } from '../scene/cinecam.js';
@@ -40,7 +41,7 @@ function bake(perf, cine, cam) {
 }
 
 async function save(project, file, data, type) {
-  if (import.meta.env.DEV) try {
+  if (LOCAL) try {
     const res = await fetch(`/api/export/${encodeURIComponent(project)}/${encodeURIComponent(file)}`, { method: 'POST', body: data });
     if (res.ok) return (await res.json()).path;
   } catch { /* sin servidor de desarrollo: se descarga */ }

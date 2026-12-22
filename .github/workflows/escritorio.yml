@@ -1,0 +1,43 @@
+# Versión de escritorio para Linux (AppImage), Windows (instalador) y macOS (dmg).
+# Se ejecuta a mano (Actions → Escritorio → Run workflow) o al subir una etiqueta v*;
+# con etiqueta deja los instaladores en un borrador de Release para revisarlo y publicarlo.
+# El banco de sonidos, la biblioteca y los escenarios no están en main: se toman de gh-pages.
+name: Escritorio
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  paquete:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: _pages, sparse-checkout: "banco\nbiblioteca\nescenarios" }
+      - name: Datos de la web publicada
+        shell: bash
+        run: for d in banco biblioteca escenarios; do [ -d "_pages/$d" ] && cp -r "_pages/$d" "public/$d"; done; rm -rf _pages
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:escritorio
+      - name: Empaquetar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: escritorio-${{ matrix.os }}
+          path: |
+            release/*.AppImage
+            release/*.exe
+            release/*.dmg
+          if-no-files-found: ignore

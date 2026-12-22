@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f3b"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+ <linearGradient id="br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset="0.5" stop-color="#c9952f"/><stop offset="1" stop-color="#7a5416"/></linearGradient>
+ <linearGradient id="nt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6e4"/></linearGradient>
+</defs>
+<rect x="40" y="40" width="944" height="944" rx="200" fill="url(#bg)"/>
+<path d="M779.9,506.2 L841.0,514.8 L841.0,565.2 L779.9,573.8 L768.0,625.7 L819.4,660.1 L797.5,705.4 L738.7,686.7 L705.5,728.3 L736.8,781.6 L697.5,812.9 L652.6,770.5 L604.6,793.6 L609.7,855.2 L560.7,866.4 L538.6,808.7 L485.4,808.7 L463.3,866.4 L414.3,855.2 L419.4,793.6 L371.4,770.5 L326.5,812.9 L287.2,781.6 L318.5,728.3 L285.3,686.7 L226.5,705.4 L204.6,660.1 L256.0,625.7 L244.1,573.8 L183.0,565.2 L183.0,514.8 L244.1,506.2 L256.0,454.3 L204.6,419.9 L226.5,374.6 L285.3,393.3 L318.5,351.7 L287.2,298.4 L326.5,267.1 L371.4,309.5 L419.4,286.4 L414.3,224.8 L463.3,213.6 L485.4,271.3 L538.6,271.3 L560.7,213.6 L609.7,224.8 L604.6,286.4 L652.6,309.5 L697.5,267.1 L736.8,298.4 L705.5,351.7 L738.7,393.3 L797.5,374.6 L819.4,419.9 L768.0,454.3 Z" fill="url(#br)" stroke="#5b3e10" stroke-width="6"/>
+<circle cx="512" cy="540" r="215" fill="url(#br)" stroke="#5b3e10" stroke-width="5"/>
+<circle cx="512.0" cy="370.0" r="52" fill="#1b1e26"/><circle cx="673.7" cy="487.5" r="52" fill="#1b1e26"/><circle cx="611.9" cy="677.5" r="52" fill="#1b1e26"/><circle cx="412.1" cy="677.5" r="52" fill="#1b1e26"/><circle cx="350.3" cy="487.5" r="52" fill="#1b1e26"/>
+<circle cx="512" cy="540" r="118" fill="#1b1e26"/>
+<g fill="url(#nt)">
+ <rect x="512" y="330" width="34" height="300" rx="10"/>
+ <ellipse cx="470" cy="640" rx="82" ry="60" transform="rotate(-22 470 640)"/>
+ <path d="M528 330 C 600 350, 660 400, 640 500 C 630 440, 590 420, 540 410 Z"/>
+</g>
+</svg>

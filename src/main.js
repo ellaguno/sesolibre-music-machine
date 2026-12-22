@@ -22,6 +22,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MACHINES } from './machines/index.js';
+import { LOCAL, DESKTOP } from './local.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -407,7 +408,7 @@ async function makeBlend(project) {
     try { j = await (await fetch(`/api/blend?project=${encodeURIComponent(project)}`)).json(); } catch { break; }
   }
   if (j.estado === 'listo') say(`También quedó ${j.path} (${j.segundos} s): ábrelo con doble clic; ya trae escena, cámara, luces, efectos y audio.`);
-  else say('No se pudo generar el .blend (ver la consola del servidor). Se puede hacer a mano: blender -b -P blender/render.py -- --dir export/' + project + ' --out export/' + project + ' --save-blend');
+  else { const i = await apiInfo, d = `${i.exportDir || 'export'}/${project}`; say(`No se pudo generar el .blend. Se puede hacer a mano: blender -b -P "${i.blenderScript || 'blender/render.py'}" -- --dir "${d}" --out "${d}" --save-blend`); }
 }
 
 $('export').onclick = async () => {
@@ -418,8 +419,9 @@ $('export').onclick = async () => {
     const r = await exportForBlender({ perf: state.perf, bank, cine: state.cine, stage, project: state.project, currentT: state.t, onProgress: status });
     if (!r.dir) status(`Listo: ${r.frames} cuadros. Se descargó ${state.project}_blender.zip (escena.glb, audio.wav, meta.json, creditos.txt). Descomprímelo y renderiza con blender/render.py del proyecto: --dir la carpeta ${state.project}.`);
     else {
+      const i = await apiInfo;
       done(`Listo: ${r.frames} cuadros. Archivos (escena.glb, audio.wav, meta.json, creditos.txt) en:`, r.dir,
-        `Para el video: blender -b -P blender/render.py -- --dir export/${state.project}`);
+        `Para el video: blender -b -P "${i.blenderScript || 'blender/render.py'}" -- --dir "${r.dir}"`);
       makeBlend(state.project);
     }
   } catch (err) {
@@ -590,7 +592,10 @@ function renderCredits() {
 $('openCreditos').onclick = () => { renderCredits(); $('creditos').hidden = !$('creditos').hidden; $('config').hidden = true; $('biblio').hidden = true; };
 $('closeCreditos').onclick = () => { $('creditos').hidden = true; };
 // Versión web (sin servidor local): oculta lo que escribe en el disco del proyecto
-if (!import.meta.env.DEV) document.body.classList.add('web');
+if (!LOCAL) document.body.classList.add('web');
+if (DESKTOP) document.body.classList.add('escritorio');
+// Carpetas y guion de Blender que usa la API local (para los avisos)
+const apiInfo = LOCAL ? fetch('/api/info').then((r) => r.json()).catch(() => ({})) : Promise.resolve({});
 // En la web, "Exportar para Blender" baja un .zip de decenas de MB que sólo sirve con Blender:
 // oculto por omisión, se activa en Configuración.
 $('showExport').checked = !!cfg.showExport;

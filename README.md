@@ -61,6 +61,33 @@ blender -b -P blender/render.py -- --dir export/Engranajes --engine cycles --sav
 Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A-B`, `--hdri archivo.hdr`, `--out carpeta`, `--no-video`.
 
 
+## Versión de escritorio
+
+La misma app, en una ventana propia y sin servidor (Electron). A diferencia de la web, escribe
+directo a disco como la versión de desarrollo: **Exportar para Blender** deja los archivos y, si
+Blender está instalado, también el `.blend` listo para abrir; **Rigs base para artistas** también
+funciona. Todo queda en `Documentos/SesoLibre Music Machine/`:
+
+- `export/<obra>/`: escena, audio, meta y `.blend` de cada exportación;
+- `rigs/`: los rigs base;
+- `maquinas/<id>.glb`: modelos de artista que reemplazan a una máquina procedural;
+- `blender/`: `render.py` y sus módulos, para renderizar a mano.
+
+```bash
+npm run escritorio            # compila y abre la app
+npm run escritorio:paquete    # release/…AppImage (en Linux)
+```
+
+Blender se busca en el `PATH`, en `BLENDER=/ruta` o en la ruta habitual de Windows y macOS.
+Teclas: F11 pantalla completa, Ctrl+Mayús+I herramientas de desarrollo. Con `SMM_DATOS=/carpeta`
+se usa otra carpeta de datos.
+
+Los instaladores de Windows y macOS los hace GitHub Actions (`.github/workflows/escritorio.yml`):
+a mano desde la pestaña Actions, o al subir una etiqueta `v*`, que deja los tres en un borrador de
+Release. Toma el banco de sonidos, la biblioteca y los escenarios de la rama `gh-pages`. No van
+firmados: Windows avisa con SmartScreen («Más información → Ejecutar de todas formas») y macOS
+pide abrirla con clic derecho → Abrir la primera vez.
+
 ## Instalar en un hosting (cPanel, Apache)
 
 El visor es una página estática, así que funciona en un hosting compartido como HostGator. Allí funciona todo lo que corre en el navegador: obras, máquinas, sonido, efectos, configuración, taller y editor MIDI. Lo que no puede vivir ahí es el render en Blender (necesita Blender y GPU), que se hace en tu máquina o en una granja de render.

@@ -37,7 +37,7 @@ export async function loadOverrides() {
   // En la versión web, build:web deja maquinas/lista.json con los modelos que hay (así no se
   // piden once archivos que casi nunca existen y el hosting no registra errores 404).
   let only = null;
-  if (!import.meta.env.DEV) {
+  if (!import.meta.env.DEV && import.meta.env.VITE_LOCAL !== '1') {
     try { const r = await fetch(`${import.meta.env.BASE_URL}maquinas/lista.json`); only = r.ok ? await r.json() : []; } catch { only = []; }
   }
   // Modelos propios de una máquina (hechos con Sculta, public/modelos/): el constructor los usa
