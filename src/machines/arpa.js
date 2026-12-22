@@ -272,6 +272,10 @@ export const arpa = {
       // Dedo: brazo desde el riel con yema de fieltro; pasa a través de la cuerda (en z)
       const yp = yBoard(i) + 0.36 * (y1 - yBoard(i));
       fingerRail.push(V(x, yp, 0.06));
+      const mk = new THREE.Object3D();
+      mk.name = `Arpa_paso_${n}`;
+      mk.position.set(x, yp, 0.06);
+      g.add(mk);
       if (!own.length) return;
       const f = new THREE.Group();
       f.name = `Arpa_dedo_${n}`;
@@ -288,6 +292,23 @@ export const arpa = {
     g.add(mesh(new THREE.TubeGeometry(railC, 120, 0.004, 8), M.brass, 'Arpa_riel'));
     const end = fingerRail[N - 1];
     g.add(rod(end, V(end.x, end.y, 0.06).addScaledVector(back, 0.04).setZ(0.12), 0.003, M.brass, 6));
+    // Carro de glissando: corre por el riel con una paleta de fieltro que barre las cuerdas.
+    // Descansa junto a la columna; attach() lo mueve.
+    const gl = new THREE.Group();
+    gl.name = 'Arpa_glissando';
+    const shoe = mesh(roundedBox(0.026, 0.02, 0.016, 0.005), M.brass);
+    const clamp = mesh(new THREE.TorusGeometry(0.0065, 0.0025, 6, 16), M.brass);
+    clamp.rotation.y = Math.PI / 2;
+    const arm = rod(V(0, -0.004, -0.006), V(0, -0.01, -0.047), 0.002, M.brass, 6);
+    const paddle = mesh(roundedBox(0.006, 0.06, 0.014, 0.003), M.felt);
+    paddle.position.set(0, -0.012, -0.055);
+    const back2 = mesh(roundedBox(0.008, 0.064, 0.006, 0.002), M.walnut);
+    back2.position.set(0, -0.012, -0.046);
+    gl.add(shoe, clamp, arm, back2, paddle);
+    const park = fingerRail[0].clone().add(V(0.05, 0.01, 0));
+    gl.position.copy(park);
+    gl.userData.park = park.toArray();
+    g.add(gl);
     return g;
   },
 
@@ -331,6 +352,54 @@ export const arpa = {
       }
       return v;
     };
+    // Glissandos: rachas de seis notas o más, muy seguidas (< 90 ms) y por cuerdas vecinas
+    const steps = new Map();
+    g.traverse((o) => { const k = /^Arpa_paso_(\d+)$/.exec(o.name); if (k) steps.set(Number(k[1]), o.position.clone()); });
+    const order = [...steps.keys()].sort((a, b) => a - b);
+    const idx = new Map(order.map((n, i) => [n, i]));
+    // (se toleran notas de otras voces intercaladas: cada nota se une a la racha abierta que la
+    // continúe, o abre una nueva)
+    const runs = [];
+    let open = [];
+    for (const n of ns) {
+      const i = idx.get(strOf(n.note));
+      if (i == null) continue;
+      open = open.filter((r) => { const live = n.t - r[r.length - 1].t < 0.09; if (!live && r.length >= 6) runs.push(r); return live; });
+      const fits = (r) => {
+        const p = r[r.length - 1];
+        if (!(n.t > p.t) || i === p.i || Math.abs(i - p.i) > 2) return false;
+        return r.length < 2 || Math.sign(i - p.i) === Math.sign(p.i - r[r.length - 2].i);
+      };
+      const r = open.find(fits);
+      if (r) r.push({ t: n.t, i }); else open.push([{ t: n.t, i }]);
+    }
+    for (const r of open) if (r.length >= 6) runs.push(r);
+    runs.sort((a, b) => a[0].t - b[0].t);
+    const glis = g.getObjectByName('Arpa_glissando');
+    const park = glis ? new THREE.Vector3().fromArray(glis.userData.park) : null;
+    const railAt = (fi) => {
+      const a = Math.max(0, Math.min(order.length - 1, Math.floor(fi))), b = Math.min(order.length - 1, a + 1), f = fi - a;
+      return steps.get(order[a]).clone().lerp(steps.get(order[b]), f);
+    };
+    const APPROACH = 0.45;
+    const glisPos = (t, out) => {
+      for (const r of runs) {
+        const t0 = r[0].t, t1 = r[r.length - 1].t;
+        if (t < t0 - APPROACH || t > t1 + APPROACH) continue;
+        const i0 = r[0].i - Math.sign(r[1].i - r[0].i) * 0.6, i1 = r[r.length - 1].i + Math.sign(r[1].i - r[0].i) * 0.6;
+        const start = railAt(i0), endP = railAt(i1);
+        if (t < t0) { out.copy(park).lerp(start, smooth((t - (t0 - APPROACH)) / APPROACH)); return true; }
+        if (t > t1) { out.copy(endP).lerp(park, smooth((t - t1) / APPROACH)); return true; }
+        // durante la racha: pasa por cada cuerda justo en su nota
+        let k = 0;
+        while (k < r.length - 2 && r[k + 1].t <= t) k++;
+        const f = Math.max(0, Math.min(1, (t - r[k].t) / Math.max(1e-3, r[k + 1].t - r[k].t)));
+        out.copy(railAt(r[k].i + (r[k + 1].i - r[k].i) * f));
+        return true;
+      }
+      out.copy(park);
+      return false;
+    };
     const pedals = PEDALS.map(([pc]) => ({ pc, o: g.getObjectByName(`Arpa_pedal_${pc}`) })).filter((p) => p.o);
     const forks = [];
     g.traverse((o) => {
@@ -338,8 +407,10 @@ export const arpa = {
       if (k) forks.push({ o, pc: Number(k[1]) % 12, sharp: k[2] === 'sos' });
     });
     return {
-      animated: [...pedals.map((p) => p.o), ...forks.map((f) => f.o)],
+      animated: [...pedals.map((p) => p.o), ...forks.map((f) => f.o), ...(glis ? [glis] : [])],
+      glissandos: runs.length,
       update(t) {
+        if (glis) glisPos(t, glis.position);
         const v = new Map();
         for (const p of pedals) {
           const s = stateAt(p.pc, t);

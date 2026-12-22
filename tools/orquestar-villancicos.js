@@ -61,6 +61,16 @@ function orquestar(pieza) {
     const ending = 0.08 * Math.max(0, (b - total + 8) / 8);
     return Math.min(1, Math.max(0.25, base + strong + phrase + ending + jitter(b * 7 + n.note) * 0.03));
   };
+  // Escala de la obra: las siete clases de altura más usadas, para que el glissando suene en
+  // el tono (en el arpa basta con dejar los pedales como están y barrer las cuerdas)
+  const hist = new Array(12).fill(0);
+  for (const n of Object.values(V).flat()) hist[n.note % 12] += n.len;
+  const scale = new Set(hist.map((w, pc) => [w, pc]).sort((x, y) => y[0] - x[0]).slice(0, 7).map(([, pc]) => pc));
+  const gliss = (from, to, beat, dur, vel) => {
+    const step = from < to ? 1 : -1, ns = [];
+    for (let n = from; step > 0 ? n <= to : n >= to; n += step) if (scale.has(((n % 12) + 12) % 12)) ns.push(n);
+    ns.forEach((note, k) => (T.arpa ||= []).push({ beat: beat + (k / ns.length) * dur, len: 0.9, note, vel: Math.min(1, vel + 0.12 * (k / ns.length)) }));
+  };
   const estrofas = pieza.estrofas ?? 2;
   for (let e = 0; e < estrofas; e++) {
     const off = e * len, full = e === estrofas - 1, mid = e > 0;
@@ -99,11 +109,21 @@ function orquestar(pieza) {
         chord.forEach((note, k) => add('arpa', { beat: b.beat + k * 0.06, len: Math.max(0.8, b.len), note }, off, dyn(b, off, mid ? 0.5 : 0.56)));
       }
     }
+    // Glissando: barrido diatónico de dos octavas que desemboca en el primer tiempo de cada
+    // estrofa nueva, desde dos octavas bajo la soprano hasta su primera nota
+    if (e > 0) {
+      const first = V.S.reduce((m, n) => (n.beat < m.beat ? n : m));
+      gliss(first.note - 24, first.note, off - 1, 1, 0.5);
+    }
     if (full) {
       // El teclado acompaña con las cuatro voces y el mirlo canta en las cadencias.
       for (const v of ['S', 'A', 'T', 'B']) for (const n of V[v]) add('piano', n, off, dyn(n, off, 0.42));
     }
   }
+  // Glissando final: sobre el último acorde, de lo más agudo a lo más grave
+  const lastS = V.S.reduce((m, n) => (n.beat > m.beat ? n : m));
+  const lastB = V.B.reduce((m, n) => (n.beat > m.beat ? n : m));
+  gliss(lastS.note + 12, lastB.note - 12, total - len + lastB.beat + 0.25, 1.25, 0.46);
   // El mirlo entra en las notas largas de la soprano en la última estrofa.
   const last = (estrofas - 1) * len;
   for (const n of V.S) if (n.len >= 1.5) add('mirlo', { ...n, len: Math.min(n.len, 1.5) }, last, 0.6, 12);
