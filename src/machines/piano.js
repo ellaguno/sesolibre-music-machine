@@ -158,6 +158,67 @@ export const piano = {
       rimG.userData.grain = true;
     }
     g.add(lay(mesh(rimG, M.rosewood, 'Piano_aro'), plateY - 0.11));
+
+    // Tapa de concierto: tablero con el contorno del aro, abisagrado en el costado recto (el de
+    // los graves) y abierto sobre su vara. Lleva la solapa delantera doblada sobre sí misma.
+    {
+      const rimTop = plateY - 0.11 + 0.129, TH = 0.018, ANG = 0.66;
+      const lidOut = offsetPoly(outline, 0.03);
+      const hingeX = Math.min(...lidOut.map((q) => q.x));
+      const lid = new THREE.Group();
+      lid.name = 'Piano_tapa';
+      lid.position.set(hingeX, rimTop + 0.004, 0);
+      lid.rotation.z = ANG;
+      const lidG = flat(new THREE.Shape(lidOut), TH, 0.003);
+      g.add(lid);
+      const board = lay(mesh(lidG, M.rosewood, 'Piano_tapa_tablero'), 0);
+      board.position.x = -hingeX;
+      lid.add(board);
+      // junta de la solapa y sus bisagras
+      const zFold = zStrike - 0.06;
+      const xsAt = (zz) => { const ys = lidOut.filter((q) => Math.abs(q.y + zz) < 0.06).map((q) => q.x); return ys.length ? Math.max(...ys) : width / 2; };
+      const foldW = xsAt(zFold) - hingeX;
+      const seam = mesh(new THREE.BoxGeometry(foldW - 0.01, 0.002, 0.003), new THREE.MeshStandardMaterial({ color: 0x0a0604, roughness: 1 }));
+      seam.position.set(foldW / 2, TH + 0.0035, zFold);
+      lid.add(seam);
+      for (const f of [0.2, 0.5, 0.8]) {
+        const kn = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 10), M.brass);
+        kn.rotation.z = Math.PI / 2;
+        kn.position.set(foldW * f, TH + 0.006, zFold);
+        lid.add(kn);
+      }
+      // bisagras del costado recto, a lo largo del aro
+      const z0 = -Math.max(...lidOut.map((q) => q.y)), z1 = -Math.min(...lidOut.map((q) => q.y));
+      for (const f of [0.15, 0.5, 0.85]) {
+        const zz = z1 + (z0 - z1) * f;
+        const kn = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 12), M.brass);
+        kn.rotation.x = Math.PI / 2;
+        kn.position.set(hingeX, rimTop + 0.004, zz);
+        g.add(kn);
+        for (const [dy, rz] of [[-0.012, 0], [0.012, ANG]]) {
+          const leaf = mesh(new THREE.BoxGeometry(0.03, 0.002, 0.066), M.brass);
+          leaf.rotation.z = rz;
+          leaf.position.set(hingeX + 0.015 * Math.cos(rz), rimTop + 0.004 + (dy > 0 ? 0.015 * Math.sin(rz) + 0.004 : -0.003), zz);
+          g.add(leaf);
+        }
+      }
+      // Vara: desde el canto del costado curvo hasta la cara inferior de la tapa
+      const zStick = zStrike - 0.42;
+      const xb = xsAt(zStick) - 0.045;
+      const d = (xb - hingeX) * 1.02;
+      const top = V(hingeX + d * Math.cos(ANG) + 0.004 * Math.sin(ANG), rimTop + 0.004 + d * Math.sin(ANG) - 0.004 * Math.cos(ANG), zStick);
+      const bot = V(xb, rimTop, zStick);
+      const stick = mesh(new THREE.CylinderGeometry(0.0085, 0.0105, top.distanceTo(bot), 14), M.rosewood, 'Piano_vara');
+      stick.position.copy(top.clone().add(bot).multiplyScalar(0.5));
+      stick.quaternion.setFromUnitVectors(V(0, 1, 0), top.clone().sub(bot).normalize());
+      g.add(stick);
+      const cup = mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.008, 18), M.brass);
+      cup.position.set(xb, rimTop + 0.003, zStick);
+      g.add(cup);
+      const socket = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.006, 18), M.brass);
+      socket.position.set(d, -0.003, zStick);
+      lid.add(socket);
+    }
     // Patas torneadas con rueda de latón: dos al frente y una en la cola, todas bajo la caja
     const legH = plateY - 0.11 - 0.045;
     for (const [x, z] of [[-width / 2 - 0.03, zStrike + 0.04], [width / 2 + 0.03, zStrike + 0.04], [-width / 2 + 0.04, backZ(lo) + 0.12]]) {
