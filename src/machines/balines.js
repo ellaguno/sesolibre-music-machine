@@ -6,6 +6,7 @@ import { buildGauge } from './neumatica.js';
 import { lastIndexAtOrBefore } from '../core/motion.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const lathe = (prof, seg = 24) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), seg);
 const G = 9.81;          // gravedad real: la escena está en metros
 const R = 0.024;         // radio del balín
 // Acero pulido pero no espejo: el cromo refleja los focos tan fuerte que el resplandor lo
@@ -69,18 +70,48 @@ export const balines = {
     const base = mesh(roundedBox(x1 - x0, BASE, 1.1, 0.02), M.walnut, 'Balines_base');
     base.position.set((x0 + x1) / 2, BASE / 2, 0.06);
     g.add(base);
+    const plinth = mesh(roundedBox(x1 - x0 + 0.04, 0.03, 1.14, 0.01), M.rosewood);
+    plinth.position.set((x0 + x1) / 2, 0.015, 0.06);
+    g.add(plinth);
+    g.add(rod(V(x0 + 0.02, BASE - 0.004, 0.62), V(x1 - 0.02, BASE - 0.004, 0.62), 0.006, M.brass, 10));
+    for (const cx of [x0 + 0.06, x1 - 0.06]) for (const cz of [-0.42, 0.54]) {
+      const ft = mesh(lathe([[0, 0], [0.04, 0], [0.045, 0.012], [0.03, 0.03], [0, 0.03]], 18), M.brass);
+      ft.position.set(cx, -0.03, cz);
+      g.add(ft);
+    }
 
-    // Pórtico: dos postes y la viga de la que cuelgan las barras
+    // Pórtico: dos columnas torneadas con zapata y cartelas, y la viga de la que cuelgan las barras
+    const PH = PIV + 0.05 - BASE;
     for (const a of [-1, 1]) {
       const x = a * (W / 2 + 0.16);
-      g.add(rod(V(x, BASE, BZ), V(x, PIV + 0.05, BZ), 0.025, M.paint));
-      const foot = mesh(new THREE.BoxGeometry(0.14, 0.025, 0.2), M.darkSteel);
-      foot.position.set(x, BASE + 0.012, BZ);
-      g.add(foot);
+      const col = mesh(lathe([[0, 0], [0.06, 0], [0.06, 0.016], [0.04, 0.04], [0.03, 0.08], [0.024, 0.12], [0.022, PH * 0.5], [0.019, PH - 0.08], [0.026, PH - 0.05], [0.032, PH - 0.02], [0.032, PH], [0, PH]], 24), M.paint);
+      col.position.set(x, BASE, BZ);
+      g.add(col);
+      for (let k = 0; k < 4; k++) {
+        const an = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const bolt = mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 6), M.brass);
+        bolt.position.set(x + Math.cos(an) * 0.046, BASE + 0.02, BZ + Math.sin(an) * 0.046);
+        g.add(bolt);
+      }
+      for (const yy of [BASE + 0.4, PIV - 0.2]) {
+        const ring = mesh(new THREE.TorusGeometry(0.022, 0.004, 8, 24), M.brass);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, yy, BZ);
+        g.add(ring);
+      }
+      // cartela de hierro bajo la viga
+      const gus = new THREE.Shape(); gus.moveTo(0, 0); gus.lineTo(-a * 0.16, 0); gus.quadraticCurveTo(-a * 0.03, -0.03, 0, -0.16); gus.closePath();
+      const gm = mesh(new THREE.ExtrudeGeometry(gus, { depth: 0.01, bevelEnabled: false }), M.paint);
+      gm.position.set(x, PIV + 0.003, BZ - 0.005);
+      g.add(gm);
+      const fin = mesh(lathe([[0, 0], [0.03, 0], [0.036, 0.02], [0.02, 0.045], [0.026, 0.06], [0, 0.085]], 20), M.brass);
+      fin.position.set(x, PIV + 0.05, BZ);
+      g.add(fin);
     }
-    const beam = mesh(new THREE.BoxGeometry(W + 0.42, 0.045, 0.06), M.darkSteel, 'Balines_viga');
+    const beam = mesh(roundedBox(W + 0.42, 0.05, 0.06, 0.008), M.walnut, 'Balines_viga');
     beam.position.set(0, PIV + 0.025, BZ);
     g.add(beam);
+    for (const yy of [PIV + 0.003, PIV + 0.047]) g.add(rod(V(-W / 2 - 0.2, yy, BZ + 0.031), V(W / 2 + 0.2, yy, BZ + 0.031), 0.0035, M.brass, 8));
 
     // Barras colgantes: cada una en un pivote que oscila al recibir el golpe
     for (let n = lo; n <= hi; n++) {
@@ -91,7 +122,25 @@ export const balines = {
       const bar = mesh(roundedBox(0.056, L, 0.012, 0.004), barMat(isSharp(n)), `Balines_placa_${n}`);
       bar.position.y = -0.05 - L / 2;
       piv.add(bar);
-      for (const a of [-1, 1]) piv.add(rod(V(a * 0.012, 0, 0), V(a * 0.018, -0.052, 0), 0.0016, M.rubber, 6));
+      // cordón rojo por el agujero nodal, de dos clavijas de latón en la viga
+      const ny = -0.05 - 0.224 * L;
+      for (const a of [-1, 1]) piv.add(rod(V(a * 0.012, 0, 0), V(a * 0.005, ny + 0.004, 0.0075), 0.0016, M.yarn, 6));
+      for (const zz of [-0.0075, 0.0075]) {
+        const hole = mesh(new THREE.CircleGeometry(0.0042, 14), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+        hole.position.set(0, ny, zz * 1.001 + Math.sign(zz) * 0.0005);
+        if (zz < 0) hole.rotation.y = Math.PI;
+        piv.add(hole);
+      }
+      const loop = mesh(new THREE.TorusGeometry(0.0055, 0.0016, 6, 14, Math.PI), M.yarn);
+      loop.rotation.y = Math.PI / 2;
+      loop.position.set(0, ny + 0.001, 0);
+      piv.add(loop);
+      for (const a of [-1, 1]) {
+        const pin = mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.03, 8), M.brass);
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(a * 0.012, 0.002, 0.012);
+        piv.add(pin);
+      }
       const f = Math.sqrt(G / (0.7 * (L + 0.05))) / (2 * Math.PI);
       rig(piv, 'oscilar', 'rot.x', { notas: n, amp: 0.07, freq: f, decay: 1.3 });
       g.add(piv);
@@ -118,20 +167,33 @@ export const balines = {
       const I = g.getObjectByName(`Balines_impacto_${n}`).position;
       let Mz = B.clone().add(V(0, TL, 0)), dir = V(0, 1, 0);
       for (let k = 0; k < 4; k++) { dir = flight(Mz, I).v.normalize(); Mz = B.clone().addScaledVector(dir, TL); }
-      const valve = mesh(new THREE.BoxGeometry(0.04, 0.05, 0.05), M.darkSteel);
+      // válvula de asiento: cuerpo de hierro con bonete de latón y volante
+      const valve = mesh(roundedBox(0.04, 0.05, 0.05, 0.008), M.darkSteel);
       valve.position.set(x, MY + 0.04, LZ);
       g.add(valve);
+      const bonnet = mesh(lathe([[0, 0], [0.012, 0], [0.012, 0.012], [0.008, 0.016], [0.008, 0.03], [0, 0.03]], 14), M.brass);
+      bonnet.rotation.x = Math.PI / 2;
+      bonnet.position.set(x, MY + 0.04, LZ + 0.025);
+      g.add(bonnet);
+      const wheel = mesh(new THREE.TorusGeometry(0.013, 0.0025, 6, 18), M.paintRed);
+      wheel.position.set(x, MY + 0.04, LZ + 0.058);
+      g.add(wheel);
       const h = new THREE.Group();
       h.name = `Balines_canon_${n}`;
       h.position.copy(B);
       h.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
       const tube = mesh(new THREE.CylinderGeometry(0.029, 0.032, TL, 20, 1, true), M.brassOpen);
       tube.position.y = TL / 2;
-      const ring = mesh(new THREE.TorusGeometry(0.03, 0.005, 8, 20), M.darkSteel);
+      // boca abocinada y zunchos
+      const muzzle = mesh(lathe([[0.03, 0], [0.032, 0.006], [0.036, 0.016], [0.04, 0.02], [0.037, 0.022], [0.031, 0.018]], 24), M.brass);
+      muzzle.position.y = TL - 0.018;
+      const ring = mesh(new THREE.TorusGeometry(0.0325, 0.003, 8, 24), M.darkSteel);
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = TL;
+      ring.position.y = TL * 0.45;
       const hub = mesh(new THREE.SphereGeometry(0.036, 16, 12), M.brass);
-      h.add(tube, ring, hub);
+      const trun = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 12), M.darkSteel);
+      trun.rotation.z = Math.PI / 2;
+      h.add(tube, muzzle, ring, hub, trun);
       // Pistón: se retrae al cargar y empuja en el disparo (adelanto = tiempo de vuelo)
       const pis = new THREE.Group();
       pis.name = `Balines_piston_${n}`;
@@ -151,14 +213,23 @@ export const balines = {
     }
 
     // Tanque de aire con manómetro, a la izquierda
-    const tank = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.42, 28), M.paintRed, 'Balines_tanque');
-    tank.position.set(-W / 2 - 0.28, BASE + 0.21, LZ - 0.05);
+    const tank = mesh(lathe([[0, -0.29], [0.04, -0.285], [0.075, -0.265], [0.09, -0.23], [0.09, 0.21], [0.078, 0.255], [0.05, 0.28], [0.02, 0.29], [0, 0.29]], 32), M.paintRed, 'Balines_tanque');
+    tank.position.set(-W / 2 - 0.28, BASE + 0.31, LZ - 0.05);
     g.add(tank);
-    for (const dy of [-0.21, 0.21]) {
-      const capT = mesh(new THREE.SphereGeometry(0.09, 24, 12, 0, Math.PI * 2, dy < 0 ? Math.PI / 2 : 0, Math.PI / 2), M.paintRed);
-      capT.position.set(tank.position.x, tank.position.y + dy, tank.position.z);
-      g.add(capT);
+    for (const dy of [-0.15, 0.15]) {
+      const band = mesh(new THREE.TorusGeometry(0.092, 0.005, 8, 36), M.brass);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(tank.position.x, tank.position.y + dy, tank.position.z);
+      g.add(band);
     }
+    for (let k = 0; k < 3; k++) {
+      const an = (k / 3) * Math.PI * 2 + 0.4;
+      g.add(rod(V(tank.position.x + Math.cos(an) * 0.06, BASE + 0.05, tank.position.z + Math.sin(an) * 0.06), V(tank.position.x + Math.cos(an) * 0.1, BASE, tank.position.z + Math.sin(an) * 0.1), 0.008, M.darkSteel, 8));
+    }
+    const tv = mesh(lathe([[0, 0], [0.012, 0], [0.012, 0.02], [0.006, 0.03], [0.006, 0.05], [0, 0.05]], 14), M.brass);
+    tv.position.set(tank.position.x, tank.position.y + 0.285, tank.position.z);
+    g.add(tv);
+    g.add(rod(V(tank.position.x, tank.position.y - 0.12, tank.position.z + 0.06), V(-W / 2 - 0.2, MY, LZ), 0.01, M.copper, 10));
     const gauge = buildGauge({ R: 0.042, name: 'Balines', max: 4, metal: M.chrome });
     gauge.group.position.set(tank.position.x, BASE + 0.36, LZ + 0.045);
     g.add(gauge.group);
@@ -169,16 +240,33 @@ export const balines = {
     ch.name = 'Balines_canal';
     ch.position.set((xa + xb) / 2, trY((xa + xb) / 2) - R - 0.004, TZ);
     ch.rotation.z = -ang;
-    const floor = mesh(new THREE.BoxGeometry(cl, 0.006, 0.09), M.steel);
-    ch.add(floor);
+    // canalón de latón en U (el balín corre por el fondo, a la misma altura de antes)
+    const RC = 0.032, TC = 0.003, cy0 = 0.004 + RC;
+    const uS = new THREE.Shape();
+    uS.absarc(0, cy0, RC + TC, Math.PI * 0.98, Math.PI * 2.02, false);
+    uS.absarc(0, cy0, RC, Math.PI * 2.02, Math.PI * 0.98, true);
+    uS.closePath();
+    const uG = new THREE.ExtrudeGeometry(uS, { depth: cl, bevelEnabled: false, curveSegments: 24 });
+    uG.rotateY(Math.PI / 2);
+    uG.translate(-cl / 2, 0, 0);
+    ch.add(mesh(uG, M.brass));
     for (const a of [-1, 1]) {
-      const wall = mesh(new THREE.BoxGeometry(cl, 0.035, 0.005), M.steel);
-      wall.position.set(0, 0.018, a * 0.047);
-      ch.add(wall);
+      const lip = mesh(new THREE.CylinderGeometry(0.0045, 0.0045, cl, 10), M.brass);
+      lip.rotation.z = Math.PI / 2;
+      lip.position.set(0, cy0 + 0.001, a * (RC + TC));
+      ch.add(lip);
     }
-    const endW = mesh(new THREE.BoxGeometry(0.005, 0.035, 0.095), M.steel);
-    endW.position.set(-cl / 2, 0.018, 0);
+    const endW = mesh(new THREE.CircleGeometry(RC + TC, 24, Math.PI, Math.PI), M.brass);
+    endW.rotation.y = Math.PI / 2;
+    endW.position.set(-cl / 2, cy0, 0);
+    endW.material = endW.material.clone(); endW.material.side = THREE.DoubleSide;
     ch.add(endW);
+    for (let k = 1; k < 6; k++) {
+      const strap = mesh(new THREE.TorusGeometry(RC + TC + 0.002, 0.0025, 6, 24, Math.PI), M.darkSteel);
+      strap.rotation.set(0, Math.PI / 2, Math.PI);
+      strap.position.set(-cl / 2 + (k / 6) * cl, cy0, 0);
+      ch.add(strap);
+    }
     g.add(ch);
     // Soportes del canal: a los postes
     for (const a of [-1, 1]) {
@@ -188,20 +276,41 @@ export const balines = {
 
     // Elevador neumático: soplador abajo, tubo de vidrio y tolva con balines arriba
     const EY0 = trY(xb) - 0.02, EY1 = 2.08;
-    const stand = rod(V(XR, BASE, TZ), V(XR, EY0 - 0.1, TZ), 0.03, M.paint);
+    const SH = EY0 - 0.21 - BASE;
+    const stand = mesh(lathe([[0, 0], [0.06, 0], [0.06, 0.014], [0.036, 0.04], [0.026, 0.08], [0.024, SH - 0.03], [0.04, SH - 0.01], [0.04, SH], [0, SH]], 24), M.paint);
+    stand.position.set(XR, BASE, TZ);
     g.add(stand);
-    const blower = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 28), M.darkSteel, 'Balines_soplador');
+    // soplador centrífugo: caracol de hierro, rejilla al frente y motor con aletas detrás
+    const blower = mesh(lathe([[0, -0.035], [0.08, -0.035], [0.088, -0.028], [0.09, 0.0], [0.088, 0.028], [0.08, 0.035], [0.06, 0.035]], 36), M.darkSteel, 'Balines_soplador');
     blower.rotation.x = Math.PI / 2;
     blower.position.set(XR, EY0 - 0.13, TZ);
     g.add(blower);
+    const guard = mesh(new THREE.TorusGeometry(0.062, 0.004, 8, 32), M.chrome);
+    guard.position.set(XR, EY0 - 0.13, TZ + 0.06);
+    g.add(guard);
+    for (let k = 0; k < 4; k++) {
+      const sp = mesh(new THREE.BoxGeometry(0.124, 0.003, 0.003), M.chrome);
+      sp.rotation.z = (k / 4) * Math.PI;
+      sp.position.set(XR, EY0 - 0.13, TZ + 0.06);
+      g.add(sp);
+    }
+    const motor = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.09, 24), M.paint);
+    motor.rotation.x = Math.PI / 2;
+    motor.position.set(XR, EY0 - 0.13, TZ - 0.08);
+    g.add(motor);
+    for (let k = 0; k < 7; k++) {
+      const finM = mesh(new THREE.TorusGeometry(0.052, 0.003, 4, 28), M.paint);
+      finM.position.set(XR, EY0 - 0.13, TZ - 0.115 + k * 0.012);
+      g.add(finM);
+    }
     const fan = new THREE.Group();
     fan.name = 'Balines_ventilador';
     fan.position.set(XR, EY0 - 0.13, TZ + 0.04);
-    for (let k = 0; k < 5; k++) {
-      const blade = mesh(new THREE.BoxGeometry(0.012, 0.06, 0.004), M.chrome);
+    for (let k = 0; k < 8; k++) {
+      const blade = mesh(new THREE.BoxGeometry(0.01, 0.055, 0.004), M.chrome);
       blade.position.y = 0.032;
       const arm = new THREE.Group();
-      arm.rotation.z = (k / 5) * Math.PI * 2;
+      arm.rotation.z = (k / 8) * Math.PI * 2; blade.rotation.z = 0.35;
       arm.add(blade);
       fan.add(arm);
     }
