@@ -5,6 +5,10 @@
 export class Bank {
   constructor(base = `${import.meta.env.BASE_URL}banco/`) {
     this.base = base;
+    // Safari en iPhone/iPad no decodifica bien Ogg Opus: entonces se usa la copia en AAC
+    // (banco-aac/, la escribe tools/banco-aac.js) con los mismos nombres y extensión .m4a.
+    this.aacBase = base.replace(/banco\/$/, 'banco-aac/');
+    this.format = null; // promesa: 'ogg' | 'm4a'
     this.data = null;
     this.buffers = new Map();
     this.rr = new Map();
@@ -68,15 +72,27 @@ export class Bank {
     const need = [...new Set(files)].filter((f) => !this.buffers.has(f));
     if (!need.length) return;
     this.decoder ||= new OfflineAudioContext(2, 1, 48000);
-    let done = 0;
-    const work = need.map(async (f) => {
-      const res = await fetch(this.base + f);
-      const buf = await this.decoder.decodeAudioData(await res.arrayBuffer());
-      this.buffers.set(f, buf);
+    const decode = async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      const data = await res.arrayBuffer();
+      // (Safari antiguo sólo tiene la forma con callbacks)
+      return new Promise((ok, fail) => { const p = this.decoder.decodeAudioData(data, ok, fail); p?.then?.(ok, fail); });
+    };
+    const urlOf = (f, fmt) => (fmt === 'm4a' ? this.aacBase + f.replace(/\.ogg$/, '.m4a') : this.base + f);
+    // Formato: se prueba con la primera muestra; si el .ogg no se decodifica, todo va en AAC.
+    this.format ||= decode(this.base + need[0]).then((buf) => { this.buffers.set(need[0], buf); return 'ogg'; },
+      () => { console.info('Este navegador no decodifica Ogg Opus: se usa el banco en AAC'); return 'm4a'; });
+    const fmt = await this.format;
+    let done = 0, failed = 0;
+    const work = need.filter((f) => !this.buffers.has(f)).map(async (f) => {
+      try { this.buffers.set(f, await decode(urlOf(f, fmt))); } catch (e) { failed++; console.warn('No se pudo decodificar', f, e?.message || e); }
       done++;
       if (done % 10 === 0 || done === need.length) onProgress?.(`Cargando sonidos… ${done}/${need.length}`);
     });
     await Promise.all(work);
+    // una muestra que falla no detiene la obra: esa nota simplemente no suena
+    if (failed) onProgress?.(`${failed} sonidos no se pudieron cargar`);
   }
 
   // Fuentes de las muestras que realmente usa una obra (para los créditos del video).

@@ -103,6 +103,27 @@ export async function prepare(perf, bank, onProgress) {
   await bank.ensure(perf.files, onProgress);
 }
 
+// iPhone/iPad: con el interruptor de silencio puesto, Web Audio no suena salvo que la sesión de
+// audio sea de "reproducción" (como un video). iOS 16.4+ lo permite directo; en versiones
+// anteriores basta con reproducir un <audio> mudo en bucle dentro del mismo toque.
+let iosUnlocked = false;
+function unlockIOS() {
+  if (iosUnlocked) return;
+  iosUnlocked = true;
+  try {
+    if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; }
+    if (!/iPad|iPhone|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
+    // WAV mudo de 0,1 s
+    const n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
+    const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    a.loop = true; a.setAttribute('playsinline', ''); a.volume = 0.01;
+    a.play().catch(() => {});
+  } catch { /* sin efecto fuera de iOS */ }
+}
+
 export class RealtimePlayer {
   constructor(bank) {
     this.bank = bank;
@@ -112,7 +133,11 @@ export class RealtimePlayer {
   }
 
   ensure() {
-    if (!this.ctx) { this.ctx = new AudioContext({ latencyHint: 'playback' }); this.graph = buildGraph(this.ctx, this.bank); }
+    if (!this.ctx) {
+      unlockIOS();
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+      this.graph = buildGraph(this.ctx, this.bank);
+    }
     return this.ctx;
   }
 

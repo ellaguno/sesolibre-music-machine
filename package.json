@@ -12,7 +12,7 @@
     "modelo:campanas": "node tools/sculta-campanas.js",
     "escenarios": "node tools/bajar-escenarios.js",
     "biblioteca": "node tools/bajar-biblioteca.js",
-    "build:escritorio": "vite build --mode escritorio --outDir dist-escritorio --emptyOutDir",
+    "build:escritorio": "vite build --mode escritorio --outDir dist-escritorio --emptyOutDir && node -e \"require('fs').rmSync('dist-escritorio/banco-aac',{recursive:true,force:true})\"",
     "escritorio": "npm run build:escritorio && electron .",
     "escritorio:paquete": "npm run build:escritorio && electron-builder --publish never"
   },
