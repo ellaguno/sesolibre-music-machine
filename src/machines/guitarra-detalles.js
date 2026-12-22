@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mesh } from '../scene/materials.js';
+import { mesh, roundedBox } from '../scene/materials.js';
 import { outlineShape } from './cuerpos.js';
 
 // Detalles de una guitarra acústica de cuerdas de acero (tipo dreadnought): pala con clavijeros
@@ -63,36 +63,87 @@ export function buildHeadstock({ s, wNeck, zFace, M, name }) {
   const rows = [0.3, 0.53, 0.76].map((f) => f * Lh);
   const postX = W / 2 - 0.017 * s;
   const posts = [];
-  const housings = [], shafts = [], bushes = [], buttons = [], postGeos = [];
+  const housings = [], shafts = [], bushes = [], buttons = [], postGeos = [], holes = [], wraps = [[], []];
+  // Botón en "keystone": angosto junto al eje y ancho afuera, con canto redondeado
+  const ks = new THREE.Shape();
+  {
+    const a = 0.0042 * s, b = 0.0078 * s, L = 0.017 * s, rr = 0.003 * s;
+    ks.moveTo(0, -a); ks.lineTo(L - rr, -b); ks.quadraticCurveTo(L, -b, L, -b + rr);
+    ks.lineTo(L, b - rr); ks.quadraticCurveTo(L, b, L - rr, b); ks.lineTo(0, a); ks.closePath();
+  }
+  const keyGeo = new THREE.ExtrudeGeometry(ks, { depth: 0.0022 * s, bevelEnabled: true, bevelThickness: 0.0009 * s, bevelSize: 0.0012 * s, bevelSegments: 3, curveSegments: 8 });
+  keyGeo.translate(0, 0, -0.0011 * s);
   for (let i = 0; i < 6; i++) {
     const side = i < 3 ? -1 : 1;
     const row = i < 3 ? i : 5 - i;
     const y = rows[row], x = side * postX;
-    const p = new THREE.CylinderGeometry(0.0028 * s, 0.003 * s, th + 0.017 * s, 12);
+    // Poste con su agujero y la cuerda enrollada (2-3 vueltas, de arriba hacia la cara)
+    const p = new THREE.CylinderGeometry(0.0028 * s, 0.003 * s, th + 0.017 * s, 14);
     p.rotateX(Math.PI / 2);
     p.translate(x, y, (0.017 * s - th) / 2);
     postGeos.push(p);
-    const bu = new THREE.CylinderGeometry(0.0055 * s, 0.006 * s, 0.0025 * s, 18);
+    const cap = new THREE.SphereGeometry(0.0029 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    cap.scale(1, 0.35, 1); cap.rotateX(Math.PI / 2);
+    cap.translate(x, y, 0.017 * s);
+    postGeos.push(cap);
+    const hole = new THREE.CylinderGeometry(0.0009 * s, 0.0009 * s, 0.0062 * s, 8);
+    hole.rotateZ(Math.PI / 2);
+    hole.translate(x, y, 0.0115 * s);
+    holes.push(hole);
+    const turns = i < 3 ? 2.2 : 3.2, rw = i < 3 ? 0.0009 : 0.0005;
+    const pts = [];
+    for (let k = 0; k <= 48; k++) {
+      const a = (k / 48) * turns * Math.PI * 2 * side + Math.PI;
+      pts.push(new THREE.Vector3(x + Math.cos(a) * 0.0034 * s, y + Math.sin(a) * 0.0034 * s, (0.0112 - (k / 48) * 0.0052) * s));
+    }
+    wraps[i < 4 ? 0 : 1].push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, rw * s, 5));
+    // Buje roscado con arandela
+    const bu = new THREE.CylinderGeometry(0.0048 * s, 0.0052 * s, 0.0028 * s, 6);
     bu.rotateX(Math.PI / 2);
-    bu.translate(x, y, 0.0013 * s);
+    bu.translate(x, y, 0.0016 * s);
     bushes.push(bu);
-    // Caja del engranaje en el dorso, eje hacia afuera y botón ovalado
-    const hb = new THREE.BoxGeometry(0.016 * s, 0.022 * s, 0.011 * s);
-    hb.translate(x + side * 0.003 * s, y, -th - 0.0055 * s);
+    const wa = new THREE.CylinderGeometry(0.0064 * s, 0.0064 * s, 0.0007 * s, 20);
+    wa.rotateX(Math.PI / 2);
+    wa.translate(x, y, 0.0004 * s);
+    bushes.push(wa);
+    // Clavijero sellado en el dorso: caja redondeada, tapa abombada sobre el engranaje y tornillo
+    const hb = roundedBox(0.0125 * s, 0.009 * s, 0.018 * s, 0.003 * s); // (x, grosor, y) antes de girar
+    hb.rotateX(Math.PI / 2);
+    hb.translate(x + side * 0.003 * s, y, -th - 0.0045 * s);
     housings.push(hb);
-    const sf = new THREE.CylinderGeometry(0.0021 * s, 0.0021 * s, 0.018 * s, 8);
+    const dome = new THREE.SphereGeometry(0.0078 * s, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    dome.scale(1, 0.32, 1); dome.rotateX(-Math.PI / 2);
+    dome.translate(x, y, -th - 0.009 * s);
+    housings.push(dome);
+    const scr = new THREE.SphereGeometry(0.0016 * s, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    scr.rotateX(-Math.PI / 2);
+    scr.translate(x - side * 0.0062 * s, y + 0.0098 * s, -th);
+    housings.push(scr);
+    const ferr = new THREE.CylinderGeometry(0.0034 * s, 0.003 * s, 0.004 * s, 14);
+    ferr.rotateZ(Math.PI / 2);
+    ferr.translate(x + side * 0.0125 * s, y, -th - 0.005 * s);
+    housings.push(ferr);
+    // Eje y espiga del botón
+    const sf = new THREE.CylinderGeometry(0.0019 * s, 0.0019 * s, 0.012 * s, 10);
     sf.rotateZ(Math.PI / 2);
-    sf.translate(side * (W / 2 + 0.006 * s), y, -th - 0.005 * s);
+    sf.translate(side * (W / 2 + 0.0035 * s), y, -th - 0.005 * s);
     shafts.push(sf);
-    const bt = new THREE.SphereGeometry(1, 18, 12);
-    bt.scale(0.0095 * s, 0.0068 * s, 0.003 * s);
-    bt.translate(side * (W / 2 + 0.021 * s), y, -th - 0.005 * s);
+    const shank = new THREE.CylinderGeometry(0.0032 * s, 0.0026 * s, 0.004 * s, 12);
+    shank.rotateZ(Math.PI / 2);
+    shank.translate(side * (W / 2 + 0.0105 * s), y, -th - 0.005 * s);
+    shafts.push(shank);
+    const bt = keyGeo.clone();
+    if (side < 0) bt.rotateZ(Math.PI); // cara plana hacia el frente y el dorso: se toma con dos dedos
+    bt.translate(side * (W / 2 + 0.0122 * s), y, -th - 0.005 * s);
     buttons.push(bt);
     posts[i] = new THREE.Vector3(x - side * 0.0026 * s, y, 0.008 * s);
   }
   head.add(mesh(mergeGeometries(postGeos), X.nickel, `${name}_postes`));
+  head.add(mesh(mergeGeometries(holes), new THREE.MeshStandardMaterial({ color: 0x060606, roughness: 1 })));
+  head.add(mesh(mergeGeometries(wraps[0]), M.copper, `${name}_vueltas_entorchadas`));
+  head.add(mesh(mergeGeometries(wraps[1]), X.nickel, `${name}_vueltas`));
   head.add(mesh(mergeGeometries(bushes), X.nickel, `${name}_bujes`));
-  head.add(mesh(mergeGeometries(housings), X.nickel, `${name}_clavijeros`));
+  head.add(mesh(mergeGeometries(housings.map((g) => (g.index ? g.toNonIndexed() : g))), X.nickel, `${name}_clavijeros`));
   head.add(mesh(mergeGeometries(shafts), X.nickel));
   head.add(mesh(mergeGeometries(buttons), X.pearl, `${name}_botones`));
   const post = (i) => { head.updateMatrix(); return posts[i].clone().applyMatrix4(head.matrix); };
