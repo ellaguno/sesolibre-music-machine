@@ -39,6 +39,24 @@ function loft(rings, outAt, closeEnds = true) {
   return g;
 }
 
+// Pedales: [clase de altura, x]. Re do si a la izquierda; mi fa sol la a la derecha.
+const PEDALS = [[2, -0.21], [0, -0.155], [11, -0.1], [4, 0.04], [5, 0.095], [7, 0.15], [9, 0.205]];
+const PED_DY = 0.022, PED_ANG = Math.atan(PED_DY / 0.16);
+const FORK_OPEN = 0.35, FORK_GRIP = 0.35 - Math.PI / 2 + 0.12; // abierta: dientes al lado; cerrada: abrazan la cuerda
+// Cómo se toca cada nota alterada: sostenido en la cuerda de abajo o bemol en la de arriba.
+// Se elige la que choca menos con las naturales de la obra (si la obra usa mucho la, el si
+// bemol se toca bajando el pedal de si, como haría una arpista).
+function spelling(notes) {
+  const cnt = new Array(12).fill(0);
+  for (const n of notes) cnt[((n.note % 12) + 12) % 12]++;
+  const flat = new Set();
+  for (let pc = 0; pc < 12; pc++) if (isSharp(pc) && cnt[(pc + 11) % 12] > cnt[(pc + 1) % 12]) flat.add(pc);
+  const strOf = (n) => (!isSharp(n) ? n : flat.has(((n % 12) + 12) % 12) ? n + 1 : n - 1);
+  const stOf = (n) => (!isSharp(n) ? 0 : flat.has(((n % 12) + 12) % 12) ? -1 : 1);
+  return { strOf, stOf };
+}
+const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
 // Pieza torneada (columna, corona, patas) a partir de un perfil [radio, altura].
 const lathe = (prof, seg = 32) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 
@@ -57,7 +75,7 @@ export const arpa = {
     const M = materials(), X = mats();
     const g = new THREE.Group();
     g.name = 'Arpa';
-    const strOf = (n) => (isSharp(n) ? n - 1 : n);
+    const { strOf } = spelling(notes);
     let lo = Math.min(...notes.map((n) => strOf(n.note))), hi = Math.max(...notes.map((n) => strOf(n.note)));
     lo = Math.max(24, lo); hi = Math.min(103, Math.max(hi, lo));
     const strs = [];
@@ -129,21 +147,32 @@ export const arpa = {
       foot.position.set(fx, 0, fz);
       g.add(foot);
     }
-    // Siete pedales: re do si a la izquierda, mi fa sol la a la derecha; cada uno en su ranura
-    const pedals = [-0.21, -0.155, -0.1, 0.04, 0.095, 0.15, 0.205];
-    const slot = mesh(new THREE.BoxGeometry(0.5, 0.07, 0.006), M.darkSteel);
-    slot.position.set(-0.01, 0.1, 0.233);
-    g.add(slot);
-    for (const px of pedals) {
+    // Siete pedales: re do si a la izquierda, mi fa sol la a la derecha. Cada uno corre en una
+    // ranura con tres muescas (bemol arriba, becuadro al medio, sostenido abajo); lo mueve attach().
+    PEDALS.forEach(([pc, px]) => {
+      const gate = mesh(roundedBox(0.03, 0.09, 0.008, 0.004), X.gold);
+      gate.position.set(px, 0.1, 0.254);
+      g.add(gate);
+      const slotS = mesh(new THREE.PlaneGeometry(0.009, 0.07), X.hole);
+      slotS.position.set(px, 0.1, 0.2625);
+      g.add(slotS);
+      for (const dy of [-PED_DY, 0, PED_DY]) {
+        const notch = mesh(new THREE.PlaneGeometry(0.016, 0.006), X.hole);
+        notch.position.set(px + 0.006, 0.1 + dy, 0.2626);
+        g.add(notch);
+      }
       const p = new THREE.Group();
-      p.position.set(px, 0.1, 0.235);
-      const lever = mesh(roundedBox(0.022, 0.012, 0.11, 0.005), X.gold);
-      lever.position.z = 0.05;
-      const pad = mesh(roundedBox(0.03, 0.016, 0.03, 0.006), M.rubber);
-      pad.position.set(0, 0.004, 0.095);
-      p.add(lever, pad);
+      p.name = `Arpa_pedal_${pc}`;
+      p.position.set(px, 0.1, 0.2);
+      const lever = mesh(roundedBox(0.02, 0.012, 0.15, 0.005), X.gold);
+      lever.position.z = 0.075;
+      const pad = mesh(roundedBox(0.03, 0.016, 0.034, 0.006), M.rubber);
+      pad.position.set(0, 0.004, 0.13);
+      const knuckle = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.026, 12), X.gold);
+      knuckle.rotation.z = Math.PI / 2;
+      p.add(lever, pad, knuckle);
       g.add(p);
-    }
+    });
 
     // ── Columna acanalada con corona y capitel
     const colBot = baseTop, colTop = yTop(0) + 0.1;
@@ -218,10 +247,28 @@ export const arpa = {
       pin.rotation.x = Math.PI / 2;
       pin.position.set(x, y1 + 0.03, -0.045);
       g.add(pin);
-      const disc = mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.003, 14), X.gold);
-      disc.rotation.x = Math.PI / 2;
-      disc.position.set(x, y1 - 0.045, 0.006);
-      g.add(disc);
+      // Dos horquillas: la de arriba (becuadro) y la de abajo (sostenido); giran y aprietan
+      // la cuerda entre sus dos dientes, acortándola
+      for (const [kind, dy] of [['nat', 0.04], ['sos', 0.068]]) {
+        const fk = new THREE.Group();
+        fk.name = `Arpa_horquilla_${n}_${kind}`;
+        fk.position.set(x, y1 - dy, 0.006);
+        const disc = mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.0025, 14), X.gold);
+        disc.rotation.x = Math.PI / 2;
+        fk.add(disc);
+        for (const s2 of [-1, 1]) {
+          const prong = mesh(new THREE.CylinderGeometry(0.0011, 0.0011, 0.008, 6), M.brass);
+          prong.rotation.x = Math.PI / 2;
+          prong.position.set(s2 * 0.0036, 0, 0.004);
+          fk.add(prong);
+        }
+        const axle = mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.012, 6), M.chrome);
+        axle.rotation.x = Math.PI / 2;
+        axle.position.z = -0.005;
+        fk.add(axle);
+        fk.rotation.z = FORK_OPEN;
+        g.add(fk);
+      }
       // Dedo: brazo desde el riel con yema de fieltro; pasa a través de la cuerda (en z)
       const yp = yBoard(i) + 0.36 * (y1 - yBoard(i));
       fingerRail.push(V(x, yp, 0.06));
@@ -242,5 +289,70 @@ export const arpa = {
     const end = fingerRail[N - 1];
     g.add(rod(end, V(end.x, end.y, 0.06).addScaledVector(back, 0.04).setZ(0.12), 0.003, M.brass, 6));
     return g;
+  },
+
+  /**
+   * Pedales y horquillas: cada nota alterada se toca como sostenido en la cuerda de abajo o
+   * como bemol en la de arriba (ver spelling). Antes de cada nota el pedal de esa letra va a
+   * su muesca; el cambio se hace en el silencio de esa letra, a más tardar un poco antes.
+   */
+  attach(m) {
+    const g = m.group;
+    const MOVE = 0.16, LEAD = 0.12;
+    // Línea de tiempo por letra: [{t0, t1, from, to}] con estado −1 bemol, 0 becuadro, 1 sostenido
+    const byPc = new Map(PEDALS.map(([pc]) => [pc, []]));
+    const ns = [...m.notes].sort((a, b) => a.t - b.t);
+    const { strOf, stOf } = spelling(ns);
+    for (const n of ns) {
+      const pc = ((strOf(n.note) % 12) + 12) % 12;
+      byPc.get(pc)?.push({ t: n.t, end: n.t + (n.dur || 0.2), st: stOf(n.note) });
+    }
+    const lines = new Map();
+    for (const [pc, list] of byPc) {
+      const ch = [];
+      let st = list.length ? list[0].st : 0, free = -Infinity;
+      for (const e of list) {
+        if (e.st !== st) {
+          // no antes de que se apague la nota anterior de esa letra (si da tiempo)
+          const t1 = e.t - LEAD, t0 = Math.max(t1 - MOVE, Math.min(free, t1 - 0.06));
+          ch.push({ t0, t1, from: st, to: e.st });
+          st = e.st;
+        }
+        free = Math.max(free, e.end);
+      }
+      lines.set(pc, { first: list.length ? list[0].st : 0, ch });
+    }
+    const stateAt = (pc, t) => {
+      const L = lines.get(pc);
+      let v = L.first;
+      for (const c of L.ch) {
+        if (t < c.t0) break;
+        v = t >= c.t1 ? c.to : c.from + (c.to - c.from) * smooth((t - c.t0) / (c.t1 - c.t0));
+      }
+      return v;
+    };
+    const pedals = PEDALS.map(([pc]) => ({ pc, o: g.getObjectByName(`Arpa_pedal_${pc}`) })).filter((p) => p.o);
+    const forks = [];
+    g.traverse((o) => {
+      const k = /^Arpa_horquilla_(\d+)_(nat|sos)$/.exec(o.name);
+      if (k) forks.push({ o, pc: Number(k[1]) % 12, sharp: k[2] === 'sos' });
+    });
+    return {
+      animated: [...pedals.map((p) => p.o), ...forks.map((f) => f.o)],
+      update(t) {
+        const v = new Map();
+        for (const p of pedals) {
+          const s = stateAt(p.pc, t);
+          v.set(p.pc, s);
+          p.o.rotation.x = s * PED_ANG; // arriba = bemol, medio = becuadro, abajo = sostenido
+        }
+        for (const f of forks) {
+          const s = v.get(f.pc) ?? 0;
+          // bemol: las dos abiertas; becuadro: aprieta la de arriba; sostenido: las dos
+          const k = f.sharp ? Math.max(0, s) : Math.min(1, s + 1);
+          f.o.rotation.z = FORK_OPEN + (FORK_GRIP - FORK_OPEN) * k;
+        }
+      },
+    };
   },
 };
