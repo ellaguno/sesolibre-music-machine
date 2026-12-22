@@ -58,7 +58,7 @@ blender -b -P blender/render.py -- --dir export/Engranajes --engine cycles --sam
 blender -b -P blender/render.py -- --dir export/Engranajes --engine cycles --save-blend
 ```
 
-Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A-B`, `--hdri archivo.hdr`, `--out carpeta`, `--no-video`.
+Opciones: `--engine eevee|cycles`, `--res 1920x1080`, `--samples N`, `--frames A-B` (un tramo; el video sale con su parte del audio), `--hdri archivo.hdr`, `--out carpeta`, `--no-video`.
 
 
 ## Versión de escritorio

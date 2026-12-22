@@ -7,7 +7,7 @@ Opciones:
   --engine eevee|cycles   motor (por defecto eevee)
   --res 1920x1080         resolución
   --samples N             muestras (eevee 64 / cycles 256 por defecto)
-  --frames A-B            solo un tramo (para pruebas)
+  --frames A-B            solo un tramo (para pruebas); el video sale con su parte del audio
   --hdri archivo.hdr      iluminación de ambiente (p. ej. de Poly Haven)
   --out renders/nombre    carpeta de salida (por defecto renders/<proyecto>)
   --save-blend            guarda un .blend empaquetado (para granjas de render) y no renderiza
@@ -620,11 +620,17 @@ scene.render.use_overwrite = False  # se puede reanudar
 scene.render.use_placeholder = True
 bpy.ops.render.render(animation=True)
 
-if not args.no_video and shutil.which("ffmpeg") and not args.frames:
-    mp4 = os.path.join(out, f"{project}.mp4")
+if not args.no_video and not shutil.which("ffmpeg"):
+    print(f"[render] No está ffmpeg: quedan los cuadros en {frames_dir}, sin video")
+elif not args.no_video:
+    # Un tramo (--frames A-B) lleva su nombre y empieza en el segundo A/fps del audio
+    start = scene.frame_start - first
+    count = scene.frame_end - scene.frame_start + 1
+    mp4 = os.path.join(out, f"{project}_{args.frames}.mp4" if args.frames else f"{project}.mp4")
     subprocess.run([
         "ffmpeg", "-y", "-framerate", str(meta["fps"]), "-start_number", str(scene.frame_start),
-        "-i", os.path.join(frames_dir, "f_%04d.png"), "-i", wav,
+        "-i", os.path.join(frames_dir, "f_%04d.png"), "-ss", f"{start / meta['fps']:.6f}", "-i", wav,
+        "-frames:v", str(count),
         "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k", "-shortest", mp4,
     ], check=True)
