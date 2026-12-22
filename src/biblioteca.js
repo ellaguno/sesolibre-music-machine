@@ -80,7 +80,7 @@ export function createBiblioteca({ onLoad, status }) {
     try {
       const b = new Uint8Array(await (await fetch(BASE + x.f)).arrayBuffer());
       current = x;
-      await onLoad(b, `${x.t}.mid`, x);
+      await onLoad(b, `${x.t || x.c || x.f.replace(/^.*\//, '').replace(/\.midi?$/i, '')}.mid`, x);
       draw();
     } catch (err) { status?.(`Error: ${err.message}`); }
   }
@@ -96,6 +96,15 @@ export function createBiblioteca({ onLoad, status }) {
   return {
     async toggle() { panel.hidden = !panel.hidden; if (!panel.hidden) { await ensure(); draw(); q.focus(); } },
     get current() { return current; },
+    open,
+    // Una obra al azar del género dado que no esté en `played` (si ya sonaron todas, vuelve a empezar)
+    async pick(g, played) {
+      const all = (await ensure()).filter((x) => x.g === g);
+      if (!all.length) return null;
+      let r = all.filter((x) => !played.has(x.f));
+      if (!r.length) { for (const x of all) played.delete(x.f); r = all.filter((x) => x.f !== current?.f); }
+      return r[Math.floor(Math.random() * r.length)] || null;
+    },
     forget() { current = null; },
   };
 }

@@ -78,6 +78,7 @@ const PI_KEY = (name) => `smm:instrumentos:${name}`;
 function loadPartInst(name) { try { return JSON.parse(localStorage.getItem(PI_KEY(name)) || '{}'); } catch { return {}; } }
 
 async function load(bytes, name, keepT = false, fromEditor = false) {
+  if (!keepT) cancelNext();
   player.stop();
   $('play').textContent = '▶';
   if (state.perf) scene.remove(state.perf.root);
@@ -211,6 +212,7 @@ function seek(t) {
 
 function togglePlay() {
   if (!state.perf || state.busy) return;
+  cancelNext();
   if (player.playing) { player.stop(); state.t = player.time(); }
   else { if (state.t >= state.perf.duration - 0.05) state.t = 0; player.play(state.t); }
   $('play').textContent = player.playing ? '❚❚' : '▶';
@@ -446,13 +448,13 @@ function frame() {
   if (perf) {
     if (player.playing) {
       state.t = player.time();
-      if (state.t >= perf.duration) { player.stop(); state.t = perf.duration; $('play').textContent = '▶'; }
+      if (state.t >= perf.duration) { player.stop(); state.t = perf.duration; $('play').textContent = '▶'; scheduleNext(); }
     }
     perf.update(state.t);
     partitura.update();
     stage.syncVideo(state.t, player.playing);
     if (state.camMode === 'cine') state.cine.apply(camera, state.t);
-    $('time').textContent = `${fmt(state.t)} / ${fmt(perf.duration)}`;
+    $('time').textContent = chain.at ? `Sigue en ${Math.max(0, Math.ceil((chain.at - performance.now()) / 1000))} s` : `${fmt(state.t)} / ${fmt(perf.duration)}`;
     drawPlayhead();
     if (editor.active) editor.frame();
   }
@@ -475,6 +477,8 @@ for (const [id, name] of Object.entries(DEMOS)) demoSel.add(new Option(name, id)
 function loadDemo(id) {
   demoSel.value = id;
   state.fuente = null;
+  state.demo = id;
+  biblioteca?.forget();
   return fetch(`${import.meta.env.BASE_URL}demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
 }
 demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
@@ -514,8 +518,47 @@ $('plList').addEventListener('change', (e) => {
 // ---------- Biblioteca de MIDIs libres
 const biblioteca = createBiblioteca({
   status,
-  onLoad: async (bytes, name, entry) => { if (state.busy) return; state.fuente = entry; demoSel.value = ''; await load(bytes, name); },
+  onLoad: async (bytes, name, entry) => { if (state.busy) return; state.fuente = entry; state.demo = null; demoSel.value = ''; await load(bytes, name); },
 });
+
+// ---------- Encadenar obras: si la obra llega a su fin (no se detuvo), a los 10 s sigue otra.
+// Desde las demos se recorre el menú en orden; al acabarse, o desde la biblioteca, se elige al
+// azar otra obra del mismo género que no haya sonado todavía.
+const NEXT_WAIT = 10000;
+const DEMO_GEN = { 'primera-noel': 'Navidad', 'villancico-willis': 'Navidad', 'nuz-my-dzis': 'Navidad', kontakion: 'Navidad' };
+const chain = { at: 0, timer: 0, played: new Set() };
+function cancelNext() {
+  if (!chain.timer) return;
+  clearTimeout(chain.timer);
+  chain.timer = 0; chain.at = 0;
+  status('');
+}
+async function scheduleNext() {
+  if (chain.timer || editor.active || taller.active) return;
+  const ids = Object.keys(DEMOS);
+  if (state.demo) chain.played.add(`demo:${state.demo}`);
+  else if (biblioteca.current) chain.played.add(biblioteca.current.f);
+  let next = null;
+  const di = state.demo ? ids.indexOf(state.demo) : -1;
+  if (di >= 0 && di < ids.length - 1) {
+    const id = ids[di + 1];
+    next = { name: DEMOS[id], go: () => loadDemo(id) };
+  } else {
+    const gen = state.demo ? DEMO_GEN[state.demo] || DEMO_GEN[ids[ids.length - 1]] : biblioteca.current?.g;
+    const x = gen && (await biblioteca.pick(gen, chain.played));
+    if (x) next = { name: x.t || x.c, go: () => biblioteca.open(x) };
+  }
+  if (!next || player.playing || chain.timer) return;
+  chain.at = performance.now() + NEXT_WAIT;
+  $('status').innerHTML = `A continuación: <b>${esc(next.name)}</b> <button id="chainNo" title="Quedarse en esta obra">No seguir</button>`;
+  $('chainNo').onclick = cancelNext;
+  chain.timer = setTimeout(async () => {
+    chain.timer = 0; chain.at = 0;
+    if (player.playing || state.busy) return;
+    await next.go();
+    if (!player.playing && !state.busy && state.perf) { player.play(0); $('play').textContent = '❚❚'; }
+  }, NEXT_WAIT);
+}
 $('openBiblio').onclick = () => { biblioteca.toggle(); $('config').hidden = true; $('creditos').hidden = true; };
 // ---------- Créditos (obligatorios para las muestras CC-BY al publicar)
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
