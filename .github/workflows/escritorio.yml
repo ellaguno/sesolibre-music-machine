@@ -1,4 +1,4 @@
-# Versión de escritorio para Linux (AppImage), Windows (instalador) y macOS (dmg).
+# Versión de escritorio para Linux (AppImage), Windows (instalador) y macOS (dmg, Intel; en Macs con procesador Apple corre con Rosetta).
 # Se ejecuta a mano (Actions → Escritorio → Run workflow) o al subir una etiqueta v*;
 # con etiqueta deja los instaladores en un borrador de Release para revisarlo y publicarlo.
 # El banco de sonidos, la biblioteca y los escenarios no están en main: se toman de gh-pages.
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]  # macOS Intel: las máquinas arm64 de GitHub no llegaban a asignarse
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
