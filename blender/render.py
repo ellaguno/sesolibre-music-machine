@@ -544,10 +544,12 @@ if nv and nv.get("n"):
     for c, v in (("X", x), ("Y", y), ("Z", z)): L.new(v, cmb.inputs[c])
     sp = N.new("GeometryNodeSetPosition")
     L.new(gi.outputs["Geometry"], sp.inputs["Geometry"]); L.new(cmb.outputs[0], sp.inputs["Position"])
-    ico = N.new("GeometryNodeMeshIcoSphere"); ico.inputs["Subdivisions"].default_value = 1
-    ico.inputs["Radius"].default_value = 0.012
+    ico = N.new("GeometryNodeMeshIcoSphere"); ico.inputs["Subdivisions"].default_value = 3
+    ico.inputs["Radius"].default_value = 0.02  # el borde se desvanece: a la vista queda más chico
+    liso = N.new("GeometryNodeSetShadeSmooth")
+    L.new(ico.outputs["Mesh"], liso.inputs["Geometry"])
     smat = N.new("GeometryNodeSetMaterial")
-    L.new(ico.outputs["Mesh"], smat.inputs["Geometry"]); L.new(gi.outputs["Material"], smat.inputs["Material"])
+    L.new(liso.outputs[0], smat.inputs["Geometry"]); L.new(gi.outputs["Material"], smat.inputs["Material"])
     iop = N.new("GeometryNodeInstanceOnPoints")
     L.new(sp.outputs[0], iop.inputs["Points"]); L.new(smat.outputs[0], iop.inputs["Instance"])
     esc_ = N.new("ShaderNodeCombineXYZ")
@@ -557,6 +559,9 @@ if nv and nv.get("n"):
     L.new(iop.outputs[0], go.inputs["Geometry"])
 
     mat = bpy.data.materials.new("Nieve"); mat.use_nodes = True
+    if hasattr(mat, "surface_render_method"):  # Eevee: mezcla real, sin grano en los copos cercanos
+        mat.surface_render_method = "BLENDED"
+        mat.use_transparency_overlap = False
     mt = mat.node_tree; mt.nodes.clear()
     o = mt.nodes.new("ShaderNodeOutputMaterial")
     bs = mt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -564,6 +569,19 @@ if nv and nv.get("n"):
     bs.inputs["Roughness"].default_value = 0.6
     bs.inputs["Emission Color"].default_value = (0.9, 0.93, 1.0, 1)
     bs.inputs["Emission Strength"].default_value = 0.8
+    # Copo esponjoso: opaco al centro y transparente hacia el contorno, como el del visor
+    lw = mt.nodes.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.5
+    inv = mt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
+    pw = mt.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 3.5
+    mt.links.new(lw.outputs["Facing"], inv.inputs[1]); mt.links.new(inv.outputs[0], pw.inputs[0])
+    # Los que pasan pegados a la cámara se desvanecen: enormes y nítidos parecerían pelotas
+    cd = mt.nodes.new("ShaderNodeCameraData")
+    cer = mt.nodes.new("ShaderNodeMapRange")
+    for k, v in (("From Min", 0.4), ("From Max", 2.2), ("To Min", 0.0), ("To Max", 0.95)): cer.inputs[k].default_value = v
+    alf = mt.nodes.new("ShaderNodeMath"); alf.operation = "MULTIPLY"
+    mt.links.new(cd.outputs["View Distance"], cer.inputs["Value"])
+    mt.links.new(pw.outputs[0], alf.inputs[0]); mt.links.new(cer.outputs["Result"], alf.inputs[1])
+    mt.links.new(alf.outputs[0], bs.inputs["Alpha"])
     mt.links.new(bs.outputs[0], o.inputs["Surface"])
 
     # three (x, y, z) → Blender (x, −z, y); la altura la calcula el nodo
