@@ -567,10 +567,23 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 let escCreditos = null;
 fetch(`${import.meta.env.BASE_URL}escenarios/creditos.json`).then((r) => (r.ok ? r.json() : [])).then((c) => { escCreditos = c; }).catch(() => { escCreditos = []; });
+// Tarjetas de quién lo hizo, como en los créditos del Trineo nocturno: [imagen, nombre, papel, dirección visible, enlace]
+const TARJETAS = [
+  ['eduardo', 'Eduardo Llaguno', 'idea, dirección y pruebas', 'linkedin.com/in/<wbr>eduardollaguno', 'https://www.linkedin.com/in/eduardollaguno/'],
+  ['sesolibre', 'SesoLibre', 'el proyecto', 'SesoLibre.com', 'https://SesoLibre.com'],
+  ['iurefficient', 'Iurefficient', 'publicación', 'Iurefficient.com', 'https://Iurefficient.com'],
+];
+const DONAR = 'https://buymeacoffee.com/ellaguno';
 function renderCredits() {
   const src = Object.values(bank.data?.sources || {});
   $('credList').innerHTML = `
-    <div>${link('https://github.com/ellaguno/sesolibre-music-machine', 'SesoLibre · Music Machine')}: código bajo licencia Apache 2.0.</div>
+    <div class="tarjetas">${TARJETAS.map(([img, name, role, shown, url]) => `<a href="${url}" target="_blank" rel="noopener"><img src="${import.meta.env.BASE_URL}creditos/${img}.webp" alt="" width="104" height="104" /><b>${name}</b><span>${role}</span><em>${shown}</em></a>`).join('')}</div>
+    <div class="apoyo"><span>¿Te gusta la Music Machine? Es libre y gratuita; tu apoyo ayuda a que siga creciendo.</span><a href="${DONAR}" target="_blank" rel="noopener">☕ Invítame un café</a></div>
+    <h4>Programa</h4>
+    <ul>
+      <li>${link('https://github.com/ellaguno/sesolibre-music-machine', 'SesoLibre · Music Machine')}: código bajo licencia Apache 2.0.</li>
+      <li>Programación: Claude, de Anthropic.</li>
+    </ul>
     <h4>Sonidos</h4>
     <ul>${src.map((x) => `<li>${link(x.url, x.name)}, de ${esc(x.author)} (${esc(x.license)})</li>`).join('') || '<li>Sin banco de muestras: sonido sintético.</li>'}</ul>
     <h4>Música</h4>

@@ -91,11 +91,25 @@
     #biblio .dim { color: var(--dim); padding: 10px; }
     #pieceLic { color: var(--dim); font-size: 11px; margin-top: 2px; }
     #pieceLic a { color: #a9a59c; }
-    #creditos { top: 14px; right: 238px; width: 380px; max-height: calc(100vh - 120px); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    #creditos { top: 14px; right: 238px; width: min(560px, calc(100vw - 252px)); max-height: calc(100vh - 120px); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; z-index: 6; }
     #creditos h4 { margin: 8px 0 2px; font-size: 12px; color: var(--acc); font-weight: 600; }
     #creditos ul { margin: 0; padding-left: 16px; color: var(--dim); }
     #creditos li { margin: 2px 0; }
     #creditos a { color: var(--fg); }
+    #creditos .tarjetas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    #creditos .tarjetas a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(224,166,75,0.04); text-align: center; text-decoration: none; min-width: 0; }
+    #creditos .tarjetas a:hover, #creditos .tarjetas a:focus-visible { background: rgba(224,166,75,0.16); border-color: var(--acc); }
+    #creditos .tarjetas img { width: 104px; height: 104px; max-width: 100%; object-fit: contain; }
+    #creditos .tarjetas b { font-size: 14px; }
+    #creditos .tarjetas span { color: var(--dim); font-size: 11px; }
+    #creditos .tarjetas em { color: var(--acc); font-style: normal; font-size: 11px; overflow-wrap: anywhere; }
+    #creditos .apoyo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+    #creditos .apoyo a { flex: none; background: var(--acc); color: #1a1206; font-weight: 600; text-decoration: none; padding: 8px 13px; border-radius: 7px; }
+    #creditos .apoyo a:hover { filter: brightness(1.08); }
+    @media (max-width: 760px) {
+      #creditos { left: 14px; right: 14px; width: auto; }
+      #creditos .apoyo { flex-direction: column; align-items: stretch; text-align: center; }
+    }
     body.web .solo-local { display: none !important; }
     body:not(.web) .web-only { display: none !important; }
     body.web.sin-export #export { display: none !important; }
