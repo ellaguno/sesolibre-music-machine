@@ -217,3 +217,7 @@ Para piezas largas conviene una granja (`--save-blend`) o bajar las muestras y l
 - Máquinas para arpa y percusión orquestal (timbales).
 - Editor de cámara y de distribución de las máquinas en el escenario.
 - Más máquinas y entrada MIDI en vivo.
+
+## Apoya este proyecto
+
+☕ Si este proyecto te sirve, puedes apoyarlo: [cómprame un café](https://buymeacoffee.com/ellaguno).
