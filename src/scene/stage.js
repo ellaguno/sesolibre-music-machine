@@ -201,6 +201,7 @@ export function createStage(scene, renderer) {
     if (cyc) cyc.visible = false;
     const rot = THREE.MathUtils.degToRad(def.giro || 0);
     const sky = new GroundedSkybox(tex, def.altura, def.radio, 96);
+    alejar(sky.material, def.aleja ?? 1, rot);
     sky.name = 'Escenario_cupula';
     sky.position.y = def.altura - TARIMA - 0.01;
     sky.rotation.y = rot;
@@ -246,7 +247,7 @@ export function createStage(scene, renderer) {
   function escenarioMeta() {
     const d = esc.def;
     if (!d.hdri) return null;
-    return { id: d.id, nombre: d.nombre, hdri: `${d.hdri}.hdr`, altura: d.altura, radio: d.radio, giro: d.giro || 0, luz: d.luz ?? 1, fondo: d.fondo ?? 1, focos: d.focos ?? 1, piso: -TARIMA };
+    return { id: d.id, nombre: d.nombre, hdri: `${d.hdri}.hdr`, altura: d.altura, radio: d.radio, aleja: d.aleja ?? 1, giro: d.giro || 0, luz: d.luz ?? 1, fondo: d.fondo ?? 1, focos: d.focos ?? 1, piso: -TARIMA };
   }
 
   // Compatibilidad con los botones anteriores
@@ -255,6 +256,26 @@ export function createStage(scene, renderer) {
 
   const api = { group, lights, floor, setMode, setImage, setBackground, setEscenario, escenarioMeta, setSnow, snowMeta: () => snow?.meta() ?? null, time: () => 0, hdrUrl: (d) => `${import.meta.env.BASE_URL}escenarios/${d.hdri}.hdr`, escenario: esc.def, syncVideo, seekVideo, background: bg, cycMaterial: cycMat, mode: 'vacio', exportables: () => group.children.filter((o) => o.visible) };
   return api;
+}
+
+// Aleja lo que queda detrás de las máquinas: la foto se remapea con una proyección estereográfica
+// alrededor del eje del fondo (−Z), tan(θ'/2) = k·tan(θ/2). Es conforme (no deforma las figuras) y
+// el horizonte se queda en su lugar; a cambio, lo que está a espaldas del público se ve más grande.
+// blender/render.py hace la misma cuenta con nodos.
+function alejar(mat, k, rot) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uAleja = { value: k };
+    sh.uniforms.uEje = { value: new THREE.Vector3(Math.sin(rot), 0, -Math.cos(rot)) }; // −Z del mundo, en la cúpula girada
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDirFoto;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDirFoto = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDirFoto;\nuniform float uAleja;\nuniform vec3 uEje;')
+      .replace('#include <map_fragment>', `
+        vec3 dF = normalize(vDirFoto);
+        float cF = dot(dF, uEje), aF = 1.0 + cF, bF = uAleja * uAleja * (1.0 - cF);
+        dF = normalize(uEje * (aF - bF) + 2.0 * uAleja * (dF - uEje * cF));
+        diffuseColor *= texture2D(map, vec2(atan(dF.z, dF.x) * RECIPROCAL_PI2 + 0.5, asin(clamp(dF.y, -1.0, 1.0)) * RECIPROCAL_PI + 0.5));
+        diffuseColor.rgb = min(diffuseColor.rgb, vec3(1.05)); // que las lámparas de la foto no deslumbren con el resplandor`);
+  };
 }
 
 // Entorno para reflejos: un escenario oscuro con pocas fuentes suaves, alineadas con las luces

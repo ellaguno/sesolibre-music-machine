@@ -160,7 +160,40 @@ if esc:
     tx = mn.new("ShaderNodeTexEnvironment")
     tx.image = img
     co = mn.new("ShaderNodeTexCoord")
-    mat.node_tree.links.new(co.outputs["Object"], tx.inputs["Vector"])
+    # Aleja el fondo igual que el visor (alejar() en src/scene/stage.js): proyección estereográfica
+    # alrededor del eje del fondo, d' = eje·(A − B) + 2k·(d − eje·c), A = 1 + c, B = k²(1 − c)
+    k = esc.get("aleja", 1)
+    if k == 1:
+        mat.node_tree.links.new(co.outputs["Object"], tx.inputs["Vector"])
+    else:
+        ln = mat.node_tree.links
+        eje = (math.sin(giro), math.cos(giro), 0)
+        def vec(op, a, b=None, escala=None):
+            n = mn.new("ShaderNodeVectorMath")
+            n.operation = op
+            for i, v in enumerate((a, b)):
+                if v is None:
+                    continue
+                if isinstance(v, tuple):
+                    n.inputs[i].default_value = v
+                else:
+                    ln.new(v, n.inputs[i])
+            if escala is not None:
+                if isinstance(escala, (int, float)):
+                    n.inputs["Scale"].default_value = escala
+                else:
+                    ln.new(escala, n.inputs["Scale"])
+            return n.outputs["Value" if op == "DOT_PRODUCT" else "Vector"]
+        d = vec("NORMALIZE", co.outputs["Object"])
+        c = vec("DOT_PRODUCT", d, eje)
+        ab = mn.new("ShaderNodeMath")  # A − B = c·(1 + k²) + (1 − k²)
+        ab.operation = "MULTIPLY_ADD"
+        ln.new(c, ab.inputs[0])
+        ab.inputs[1].default_value = 1 + k * k
+        ab.inputs[2].default_value = 1 - k * k
+        perp = vec("SUBTRACT", d, vec("SCALE", eje, escala=c))
+        d2 = vec("ADD", vec("SCALE", eje, escala=ab.outputs[0]), vec("SCALE", perp, escala=2 * k))
+        ln.new(vec("NORMALIZE", d2), tx.inputs["Vector"])
     mat.node_tree.links.new(tx.outputs["Color"], em.inputs["Color"])
     mat.node_tree.links.new(em.outputs["Emission"], o.inputs["Surface"])
     em.inputs["Strength"].default_value = esc.get("fondo", 1)

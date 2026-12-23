@@ -12,7 +12,7 @@ import { rig } from '../rig/channels.js';
 const lathe = (prof, seg = 28) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 
 // Engrane recto con dientes trapezoidales, cubo y ventanas entre los rayos (plano XY)
-function gearGeo(R, n, t, spokes = 5) {
+export function gearGeo(R, n, t, spokes = 5) {
   const s = new THREE.Shape(), m = (2 * R) / n, rr = R - 1.25 * m, ro = R + m; // módulo m: diente de alto 2.25 m
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2, d = Math.PI / n;
