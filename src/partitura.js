@@ -285,9 +285,9 @@ export function createPartitura({ getT, seek, title = () => '' }) {
   const api = {
     get mode() { return mode; },
     setSource(b, n = {}) { bytes = b; names = n; S = null; RF = RP = null; if (mode !== 'off') build(); },
-    setMode(m) {
+    setMode(m, guardar = true) {
       mode = m;
-      localStorage.setItem('smm_partitura', m);
+      if (guardar) localStorage.setItem('smm_partitura', m);
       franja.hidden = m !== 'franja';
       pagina.hidden = m !== 'pagina';
       document.body.classList.toggle('con-franja', m === 'franja');

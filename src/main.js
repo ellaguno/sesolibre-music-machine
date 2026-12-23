@@ -23,6 +23,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MACHINES } from './machines/index.js';
 import { LOCAL, DESKTOP } from './local.js';
+import { leerEnlace, crearEnlace, CFG_FABRICA } from './compartir.js';
+
+const enlace = leerEnlace(location.search);
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -76,10 +79,15 @@ function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s
 
 // Instrumentos elegidos por pista, guardados por obra.
 const PI_KEY = (name) => `smm:instrumentos:${name}`;
-function loadPartInst(name) { try { return JSON.parse(localStorage.getItem(PI_KEY(name)) || '{}'); } catch { return {}; } }
+function loadPartInst(name) {
+  // Los instrumentos de un enlace compartido valen para su obra, sin tocar los guardados
+  if (enlace.inst) { enlace.nombre ??= name; if (enlace.nombre === name) return enlace.inst; }
+  try { return JSON.parse(localStorage.getItem(PI_KEY(name)) || '{}'); } catch { return {}; }
+}
 
 async function load(bytes, name, keepT = false, fromEditor = false) {
   if (!keepT) cancelNext();
+  $('compartirOut').textContent = '';
   player.stop();
   $('play').textContent = '▶';
   if (state.perf) scene.remove(state.perf.root);
@@ -135,7 +143,7 @@ $('insts').addEventListener('change', async (e) => {
   const sel = e.target.closest('select[data-part]');
   if (!sel || state.busy) return;
   if (sel.value) state.partInst[sel.dataset.part] = sel.value; else delete state.partInst[sel.dataset.part];
-  localStorage.setItem(PI_KEY(state.name), JSON.stringify(state.partInst));
+  if (state.partInst !== enlace.inst) localStorage.setItem(PI_KEY(state.name), JSON.stringify(state.partInst));
   await load(state.bytes, state.name, true);
 });
 
@@ -247,7 +255,8 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'p' || e.key === 'P') && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey)
     partitura.setMode(PART_MODES[(PART_MODES.indexOf(partitura.mode) + 1) % 3]);
 });
-partitura.setMode(new URLSearchParams(location.search).get('partitura') || localStorage.getItem('smm_partitura') || 'off');
+if (enlace.partitura) partitura.setMode(enlace.partitura, false);
+else partitura.setMode(localStorage.getItem('smm_partitura') || 'off');
 segmented('camSeg', (v) => {
   state.camMode = v;
   if (v === 'libre') { camera.fov = 40; camera.updateProjectionMatrix(); controls.target.set(0, 0.8, 0); }
@@ -255,7 +264,7 @@ segmented('camSeg', (v) => {
 
 async function openFile(file) {
   if (/\.midi?$/i.test(file.name)) {
-    try { state.fuente = null; await load(new Uint8Array(await file.arrayBuffer()), file.name); }
+    try { state.fuente = null; state.origen = null; await load(new Uint8Array(await file.arrayBuffer()), file.name); }
     catch (err) { status(`Error: ${err.message}`); }
   } else if (file.type.startsWith('image/')) {
     const img = new Image();
@@ -280,7 +289,9 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.re
 
 // ---------- Configuración: fondo y exposición (se recuerda entre visitas, salvo los archivos)
 const CFG_KEY = 'smm:config';
-const cfg = Object.assign({ mode: 'color', color: '#050608', top: '#0b1026', bottom: '#2a1830', exposure: 1.3, fxLights: true, fxLasers: true, fxFireworks: true, fxDensity: 1, fxIntensity: 1, fxBloom: 0.6 }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+// Con un enlace que trae configuración, ésta vale sólo en la visita: no se guarda nada.
+const cfg = Object.assign({}, CFG_FABRICA, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'), enlace.cfg);
+function saveCfg() { if (!enlace.hayCfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
 function showRows() {
   for (const r of $('config').querySelectorAll('[data-for]')) r.hidden = !r.dataset.for.split(' ').includes($('bgMode').value);
 }
@@ -295,12 +306,12 @@ function applyBg(extra = {}) {
   $('bgMode').value = mode;
   stage.setBackground({ mode, color: $('bgColor').value, top: $('bgTop').value, bottom: $('bgBottom').value, ...extra });
   Object.assign(cfg, { mode: mode === 'imagen' || mode === 'video' ? cfg.mode : mode, color: $('bgColor').value, top: $('bgTop').value, bottom: $('bgBottom').value });
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  saveCfg();
   showRows();
 }
 $('bgMode').value = cfg.mode; $('bgColor').value = cfg.color; $('bgTop').value = cfg.top; $('bgBottom').value = cfg.bottom;
 $('exposure').value = cfg.exposure;
-const setExposure = () => { renderer.toneMappingExposure = Number($('exposure').value); $('expVal').textContent = Number($('exposure').value).toFixed(2); cfg.exposure = renderer.toneMappingExposure; localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); };
+const setExposure = () => { renderer.toneMappingExposure = Number($('exposure').value); $('expVal').textContent = Number($('exposure').value).toFixed(2); cfg.exposure = renderer.toneMappingExposure; saveCfg(); };
 $('exposure').oninput = setExposure;
 setExposure();
 applyBg({ mode: cfg.mode });
@@ -318,7 +329,7 @@ async function applyEscena(id) {
   $('escenaNota').hidden = !hdri;
   if (!hdri) applyBg({ mode: stage.background.mode });
   cfg.escena = id;
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  saveCfg();
 }
 $('escena').onchange = () => applyEscena($('escena').value);
 // Ocultar/mostrar los tres paneles (obra, cámara y reproductor) para ver sólo la escena
@@ -331,13 +342,12 @@ addEventListener('keydown', (e) => {
 stage.time = () => state.t;
 $('nieve').value = cfg.nieve || 'auto';
 stage.setSnow($('nieve').value);
-$('nieve').onchange = () => { cfg.nieve = $('nieve').value; stage.setSnow(cfg.nieve); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); };
-applyEscena(new URLSearchParams(location.search).get('escena') || cfg.escena || 'teatro');
+$('nieve').onchange = () => { cfg.nieve = $('nieve').value; stage.setSnow(cfg.nieve); saveCfg(); };
+applyEscena(cfg.escena || 'teatro');
 for (const id of ['bgColor', 'bgTop', 'bgBottom']) $(id).oninput = () => applyBg({ mode: stage.background.mode });
 // Efectos: cambiar luces/láseres/intensidad rearma la obra en el mismo punto
 $('fxLights').checked = cfg.fxLights; $('fxLasers').checked = cfg.fxLasers; $('fxFireworks').checked = cfg.fxFireworks; $('fxDensity').value = cfg.fxDensity; $('fxIntensity').value = cfg.fxIntensity; $('fxBloom').value = cfg.fxBloom;
 bloom.strength = cfg.fxBloom;
-const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 for (const id of ['fxLights', 'fxLasers', 'fxFireworks', 'fxDensity', 'fxIntensity']) $(id).onchange = async () => {
   Object.assign(cfg, { fxLights: $('fxLights').checked, fxLasers: $('fxLasers').checked, fxFireworks: $('fxFireworks').checked, fxDensity: Number($('fxDensity').value), fxIntensity: Number($('fxIntensity').value) });
   saveCfg();
@@ -481,11 +491,23 @@ function loadDemo(id) {
   state.fuente = null;
   state.demo = id;
   biblioteca?.forget();
-  return fetch(`${import.meta.env.BASE_URL}demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => load(new Uint8Array(b), `${DEMOS[id]}.mid`));
+  return fetch(`${import.meta.env.BASE_URL}demo/${id}.mid`).then((r) => r.arrayBuffer()).then((b) => {
+    const bytes = new Uint8Array(b);
+    state.origen = { demo: id, bytes };
+    return load(bytes, `${DEMOS[id]}.mid`);
+  });
 }
 demoSel.onchange = () => { if (!state.busy) loadDemo(demoSel.value); };
-const firstDemo = new URLSearchParams(location.search).get('demo');
-Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(() => loadDemo(DEMOS[firstDemo] ? firstDemo : 'engranajes'));
+Promise.all([bank.load(), loadOverrides().then((o) => (overrides = o))]).then(async () => {
+  if (enlace.obra) {
+    await biblioteca.openFile(enlace.obra);
+    if (!state.perf) { enlace.inst = null; await loadDemo('engranajes'); status('No se encontró la obra del enlace en la biblioteca.'); }
+  } else await loadDemo(Object.hasOwn(DEMOS, enlace.demo || '') ? enlace.demo : 'engranajes');
+  if (enlace.cam) {
+    $('camSeg').querySelector('[data-v=libre]').click();
+    camera.position.fromArray(enlace.cam); controls.target.fromArray(enlace.cam, 3);
+  }
+});
 frame();
 // ---------- Plataformas y elevadores (Configuración)
 cfg.plataformas ||= { estilo: 'plano', maquinas: {} };
@@ -520,8 +542,36 @@ $('plList').addEventListener('change', (e) => {
 // ---------- Biblioteca de MIDIs libres
 const biblioteca = createBiblioteca({
   status,
-  onLoad: async (bytes, name, entry) => { if (state.busy) return; state.fuente = entry; state.demo = null; demoSel.value = ''; await load(bytes, name); },
+  onLoad: async (bytes, name, entry) => { if (state.busy) return; state.fuente = entry; state.demo = null; state.origen = { obra: entry.f, bytes }; demoSel.value = ''; await load(bytes, name); },
 });
+
+// ---------- Compartir: copia un enlace con la obra, los instrumentos y la configuración
+$('compartir').onclick = async () => {
+  if (!state.perf || state.busy) return;
+  cancelNext();
+  const out = $('compartirOut'); // bajo el botón: el estado general puede quedar tapado por la partitura
+  const o = state.origen;
+  if (!o) return void (out.textContent = 'Este MIDI es un archivo tuyo y no cabe en un enlace. Se pueden compartir las obras del menú y las de la biblioteca.');
+  const url = crearEnlace({ origen: o, cfg, inst: state.partInst, partitura: partitura.mode, local: LOCAL,
+    cam: state.camMode === 'libre' ? [...camera.position.toArray(), ...controls.target.toArray()] : null });
+  let copiado = true;
+  try { await navigator.clipboard.writeText(url); } catch { copiado = false; }
+  const avisos = [];
+  if (state.bytes.length !== o.bytes.length || state.bytes.some((b, i) => b !== o.bytes[i])) avisos.push('Abre la obra original: tus cambios en las notas no viajan.');
+  if (['imagen', 'video'].includes(stage.background.mode) && !stage.escenario.hdri) avisos.push('Tu imagen o video de fondo no viaja.');
+  out.textContent = [copiado ? 'Enlace copiado.' : 'Copia este enlace:', ...avisos].join(' ');
+  const campo = document.createElement('input');
+  campo.readOnly = true; campo.value = url; campo.className = 'enlace'; campo.setAttribute('aria-label', 'Enlace para compartir');
+  campo.onfocus = () => campo.select();
+  out.append(campo);
+  if (!copiado) campo.focus();
+  if (navigator.share) {
+    const b = document.createElement('button');
+    b.textContent = 'Enviar…';
+    b.onclick = () => navigator.share({ title: `${$('piece').textContent} · Music Machine`, url }).catch(() => {});
+    out.append(b);
+  }
+};
 
 // ---------- Encadenar obras: si la obra llega a su fin (no se detuvo), a los 10 s sigue otra.
 // Desde las demos se recorre el menú en orden; al acabarse, o desde la biblioteca, se elige al

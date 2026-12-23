@@ -97,6 +97,7 @@ export function createBiblioteca({ onLoad, status }) {
     async toggle() { panel.hidden = !panel.hidden; if (!panel.hidden) { await ensure(); draw(); q.focus(); } },
     get current() { return current; },
     open,
+    async openFile(f) { const x = (await ensure()).find((y) => y.f === f); if (x) await open(x); },
     // Una obra al azar del género dado que no esté en `played` (si ya sonaron todas, vuelve a empezar)
     async pick(g, played) {
       const all = (await ensure()).filter((x) => x.g === g);
