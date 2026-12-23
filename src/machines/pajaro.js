@@ -4,9 +4,9 @@ import { rig } from '../rig/channels.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBellows } from './neumatica.js';
 import { gearGeo } from './cuerdas.js';
+import { buildTripode, lathe } from './muebles.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const lathe = (prof, seg = 48) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), seg);
 
 // Pájaro autómata: un mirlo en una jaula de latón sobre un pedestal torneado de tres patas.
 // Abre el pico durante cada llamada, gira la cabeza, infla el pecho y sacude la cola. La base es
@@ -139,30 +139,7 @@ function buildPedestal(g, M) {
     ring.position.y = y;
     g.add(ring);
   }
-  const drop = mesh(lathe([[0, 0.105], [0.008, 0.11], [0.014, 0.122], [0.008, 0.134], [0.02, 0.142], [0.022, 0.152], [0, 0.152]], 24), M.brass);
-  g.add(drop);
-  // Pata: tubo que se adelgaza hacia el pie, más alto que ancho en el arranque
-  const path = new THREE.CatmullRomCurve3([V(0.035, 0.235, 0), V(0.085, 0.24, 0), V(0.14, 0.17, 0), V(0.185, 0.075, 0), V(0.235, 0.035, 0), V(0.262, 0.045, 0)]);
-  const nT = 40, nR = 14, leg = new THREE.TubeGeometry(path, nT, 1, nR), P = leg.attributes.position;
-  for (let i = 0; i <= nT; i++) {
-    const u = i / nT, c = path.getPointAt(u), hgt = 0.03 - 0.018 * u, wid = 0.019 - 0.008 * u;
-    for (let j = 0; j <= nR; j++) {
-      const k = i * (nR + 1) + j;
-      P.setXYZ(k, c.x + (P.getX(k) - c.x) * hgt, c.y + (P.getY(k) - c.y) * hgt, (P.getZ(k) - c.z) * wid);
-    }
-  }
-  leg.computeVertexNormals();
-  for (let k = 0; k < 3; k++) {
-    const one = new THREE.Group();
-    one.rotation.y = -Math.PI / 2 + (k * Math.PI * 2) / 3; // una pata al frente
-    one.add(mesh(leg.clone(), M.rosewood, `Pajaro_pata_${k}`));
-    const ball = mesh(new THREE.SphereGeometry(0.02, 24, 16), M.brass);
-    ball.position.set(0.24, 0.02, 0);
-    const cap = mesh(new THREE.SphereGeometry(0.0135, 20, 14), M.brass);
-    cap.position.set(0.262, 0.045, 0);
-    one.add(ball, cap);
-    g.add(one);
-  }
+  g.add(buildTripode(M, M.rosewood, 'Pajaro'));
 }
 
 // Vitrina redonda con el mecanismo de cuerda.
