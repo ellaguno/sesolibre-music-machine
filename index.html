@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SesoLibre · Music Machine</title>
+  <style>:root{--bg:#0e0f12c7;--line:#ffffff17;--fg:#e9e6df;--dim:#8d8a84;--acc:#e0a64b}*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;color:var(--fg);background:#050608;margin:0;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}#view{position:fixed;inset:0}.panel{background:var(--bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;position:fixed}#info{min-width:220px;padding:12px 14px;top:14px;left:14px}#info h1{letter-spacing:.04em;margin:0 0 2px;font-size:14px;font-weight:600}#info .piece{color:var(--acc);margin:6px 0 4px;font-size:15px}#info .meta{color:var(--dim);font-size:12px}#info ul{margin:8px 0 0;padding:0;list-style:none}#info li{color:var(--dim);align-items:center;gap:8px;font-size:12px;display:flex}#info li i{border-radius:50%;flex:none;width:8px;height:8px;display:inline-block}#info li em{color:#6b6863;font-style:normal}#info{max-width:340px}#tools{flex-direction:column;gap:8px;width:210px;padding:10px;display:flex;top:14px;right:14px}#mostrar{z-index:30;opacity:.45;padding:4px 9px;display:none;position:fixed;top:10px;right:10px}#mostrar:hover{opacity:1}body.limpia #info,body.limpia #tools,body.limpia #transport,body.limpia #hint{display:none!important}body.limpia #mostrar{display:block}#tools label{color:var(--dim);text-transform:uppercase;letter-spacing:.08em;font-size:11px}.seg{border:1px solid var(--line);border-radius:7px;display:flex;overflow:hidden}.seg button{border:0;border-radius:0;flex:1}.seg button.on{color:var(--acc);background:#e0a64b38}select{color:var(--fg);border:1px solid var(--line);font:inherit;background:#1d1b19;border-radius:7px;width:100%;padding:7px 8px}button{color:var(--fg);border:1px solid var(--line);font:inherit;cursor:pointer;background:#ffffff0f;border-radius:7px;padding:7px 10px}button:hover{background:#ffffff1f}button.primary{background:var(--acc);color:#1a1206;border-color:#0000;font-weight:600}button.primary:hover{filter:brightness(1.08)}#status{color:var(--dim);overflow-wrap:anywhere;min-height:16px;font-size:12px}#status code{color:var(--fg);font-size:11.5px}#status button{width:100%;margin-top:6px}#transport{grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 12px;display:grid;bottom:14px;left:14px;right:14px}#play{border-radius:50%;width:42px;height:42px;padding:0;font-size:16px}#roll{cursor:pointer;background:#00000040;border-radius:6px;width:100%;height:46px;display:block}#time{font-variant-numeric:tabular-nums;color:var(--dim);text-align:right;min-width:92px}#drop{border:2px dashed var(--acc);z-index:5;pointer-events:none;background:#e0a64b1f;place-items:center;font-size:18px;display:none;position:fixed;inset:0}body.dragging #drop{display:grid}#config{flex-direction:column;gap:8px;width:270px;padding:12px;display:flex;top:14px;right:238px}.head{justify-content:space-between;align-items:center;gap:8px;display:flex}.head button{padding:4px 9px}#config{max-height:calc(100vh - 120px);overflow:auto}#plList{flex-direction:column;gap:6px;margin:6px 0;display:flex}#plList .pl{border-bottom:1px solid var(--line);grid-template-columns:1fr 1fr;gap:3px 6px;padding-bottom:6px;display:grid}#plList .pl b{grid-column:1/-1;font-size:12px;font-weight:500}#plList .pl select{width:100%;min-width:0;font-size:11.5px}#plList .pl label{text-transform:none;letter-spacing:0;grid-column:1/-1;align-items:center;gap:6px;margin:0;font-size:11.5px;display:flex}#plList .pl input[type=range]{flex:1}#config details summary{cursor:pointer;color:var(--dim);font-size:12px}#config .row{justify-content:space-between;align-items:center;gap:8px;display:flex}#config .row em,#config label em{color:var(--dim);text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-style:normal;overflow:hidden}#config label{color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;font-size:11px}input[type=color]{border:1px solid var(--line);background:0 0;border-radius:5px;width:44px;height:26px;padding:0}.note{color:var(--dim);margin:0;font-size:11.5px}#taller{flex-direction:column;gap:8px;padding:10px 12px;display:flex;bottom:14px;left:14px;right:14px}#taller .trow{flex-wrap:wrap;align-items:center;gap:10px 16px;display:flex}#taller label{color:var(--dim);align-items:center;gap:6px;font-size:12px;display:flex}#taller select{width:auto;min-width:140px}#tKeys{cursor:pointer;touch-action:none;border-radius:6px;width:100%;height:96px;display:block}body.taller #info,body.taller #transport,body.taller #hint{display:none}#editor{flex-direction:column;gap:6px;height:46vh;padding:8px 10px;display:flex;bottom:84px;left:14px;right:14px}#editor .trow{flex-wrap:wrap;align-items:center;gap:8px 12px;display:flex}#editor label{color:var(--dim);align-items:center;gap:6px;font-size:12px;display:flex}#editor button{padding:4px 9px}#edInfo{color:var(--dim);margin-left:auto;font-size:12px}#edRoll{touch-action:none;border-radius:6px;flex:1;width:100%;min-height:0;display:block}body.editando #hint{display:none}#biblio{z-index:6;flex-direction:column;gap:8px;width:min(620px,100vw - 600px);min-width:380px;height:calc(100vh - 120px);padding:12px;display:flex;top:14px;right:238px}#biblio .head{justify-content:space-between;align-items:center;display:flex}#biblio .filtros{grid-template-columns:1fr 1fr 1fr;gap:6px;display:grid}#biblio .filtros select{width:100%;min-width:0}#bqText{width:100%;padding:6px 8px}#bqCount{color:var(--dim);font-size:12px}#bqList{border-top:1px solid var(--line);flex:1;margin:0;padding:0;list-style:none;overflow:auto}#bqList li{border-bottom:1px solid var(--line);cursor:pointer;grid-template-columns:1fr auto;gap:1px 10px;padding:7px 6px;display:grid}#bqList li:hover{background:#ffffff0d}#bqList li.on{background:#e0a64b26}#bqList li b{font-weight:600}#bqList li small{color:var(--dim);grid-column:1/-1;font-size:11.5px}#bqList li small.lic{color:#6f6c66}#bqList li small a{color:#9a968e}#bqList .dur{color:var(--dim);font-variant-numeric:tabular-nums}#bqList li.mas{text-align:center;cursor:default;display:block}#biblio .dim{color:var(--dim);padding:10px}#pieceLic{color:var(--dim);margin-top:2px;font-size:11px}#pieceLic a{color:#a9a59c}#creditos{z-index:6;flex-direction:column;gap:8px;width:min(560px,100vw - 252px);max-height:calc(100vh - 120px);padding:12px;font-size:12px;display:flex;top:14px;right:238px;overflow:auto}#creditos h4{color:var(--acc);margin:8px 0 2px;font-size:12px;font-weight:600}#creditos ul{color:var(--dim);margin:0;padding-left:16px}#creditos li{margin:2px 0}#creditos a{color:var(--fg)}#creditos .tarjetas{grid-template-columns:repeat(3,1fr);gap:8px;display:grid}#creditos .tarjetas a{border:1px solid var(--line);text-align:center;background:#e0a64b0a;border-radius:9px;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:8px 6px 10px;text-decoration:none;display:flex}#creditos .tarjetas a:hover,#creditos .tarjetas a:focus-visible{border-color:var(--acc);background:#e0a64b29}#creditos .tarjetas img{object-fit:contain;width:104px;max-width:100%;height:104px}#creditos .tarjetas b{font-size:14px}#creditos .tarjetas span{color:var(--dim);font-size:11px}#creditos .tarjetas em{color:var(--acc);overflow-wrap:anywhere;font-size:11px;font-style:normal}#creditos .apoyo{border:1px solid var(--line);border-radius:9px;justify-content:space-between;align-items:center;gap:12px;margin:10px 0 4px;padding:10px 12px;display:flex}#creditos .apoyo a{background:var(--acc);color:#1a1206;border-radius:7px;flex:none;padding:8px 13px;font-weight:600;text-decoration:none}#creditos .apoyo a:hover{filter:brightness(1.08)}@media (width<=760px){#creditos{width:auto;left:14px;right:14px}#creditos .apoyo{text-align:center;flex-direction:column;align-items:stretch}}body.web .solo-local,body:not(.web) .web-only,body.web.sin-export #export{display:none!important}#insts select{width:auto;max-width:190px;padding:2px 4px;font-size:12px}#info li.user{color:var(--fg)}#partFranja{z-index:4;background:#faf7eee6;border-radius:10px;position:fixed;bottom:92px;left:14px;right:14px;overflow:hidden;box-shadow:0 4px 18px #00000059}body.limpia #partFranja{bottom:14px}body.taller #partFranja,body.editando #partFranja,body.con-franja #hint{display:none}#partFranjaIn{transform-origin:0 0;color:#333;white-space:nowrap;padding:0;font-size:13px;position:absolute;top:0;left:0}#partFranjaCursor{pointer-events:none;background:#e8590ca6;width:2px;position:absolute;top:0;bottom:0;left:30%}#partFranjaClave{transform-origin:0 0;background:linear-gradient(90deg,#faf7ee 85%,#faf7ee00);padding-right:14px;position:absolute;top:0;left:0}#partSel{z-index:2;color:#333;background:#ffffffbf;border:1px solid #c9bfa8;border-radius:5px;width:auto;padding:1px 4px;font-size:11px;position:absolute;top:4px;right:8px}.suena,.suena *{fill:#e8590c!important;stroke:#e8590c!important}#partPagina{z-index:40;color:#222;background:#f7f3ea;position:fixed;inset:0;overflow:auto}#partPaginaHead{z-index:2;background:#ebe3d1;border-bottom:1px solid #d5cab2;align-items:center;gap:14px;padding:8px 16px;font-size:13px;display:flex;position:sticky;top:0}#partPaginaHead span{color:#776d5c;flex:1}#partPaginaHead select{color:#333;background:#fff8;border:1px solid #c9bfa8;width:auto}#partPaginaHead button{color:#333;background:#fff8;border:1px solid #c9bfa8}#partPaginaWrap{margin:8px 20px 40px;position:relative}#partPaginaIn{cursor:pointer}#partPaginaCursor{pointer-events:none;background:#e8590c99;width:2px;position:absolute}#hint{color:var(--dim);font-size:12px;position:fixed;bottom:92px;left:50%;transform:translate(-50%)}#compartirOut{color:var(--dim);overflow-wrap:anywhere;font-size:12px}#compartirOut:empty{display:none}#compartirOut button{width:100%}#compartirOut .enlace{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:#00000059;border:1px solid #fff3;border-radius:4px;margin:6px 0;padding:4px 6px}</style>
+  <script type="module" crossorigin src="./assets/index-CiG1m2HO.js"></script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="info" class="panel">
+    <h1>SesoLibre · Music Machine</h1>
+    <div class="piece" id="piece">—</div>
+    <div class="meta" id="meta"></div>
+    <div id="pieceLic"></div>
+    <ul id="insts"></ul>
+  </div>
+  <div id="tools" class="panel">
+    <label style="display:flex;justify-content:space-between;align-items:center">Cámara<button id="ocultar" title="Ocultar los paneles (tecla H)" style="padding:2px 7px;font-size:13px;line-height:1">⤢</button></label>
+    <div class="seg" id="camSeg"><button data-v="libre">Libre</button><button data-v="cine" class="on">Cine</button></div>
+    <label title="Tecla P: cambia de vista">Partitura</label>
+    <div class="seg" id="partSeg"><button data-v="off" class="on">No</button><button data-v="franja">Franja</button><button data-v="pagina">Página</button></div>
+    <label>Obra demo</label>
+    <select id="demoSel"></select>
+    <button id="openBiblio" title="Miles de obras con licencia libre, con buscador">Biblioteca…</button>
+    <button id="openMidi">Abrir MIDI…</button>
+    <button id="compartir" title="Copia un enlace con esta obra, sus instrumentos y la configuración">Compartir</button>
+    <div id="compartirOut" role="status"></div>
+    <button id="openConfig">⚙ Configuración…</button>
+    <button id="openTaller">Taller de instrumentos</button>
+    <button id="openEditor" title="Editar las notas del MIDI">✎ Editor MIDI</button>
+    <button id="export" class="primary">Exportar para Blender</button>
+    <button id="rigs" class="solo-local" title="Escribe rigs/<máquina>.glb con todas las piezas y sus propiedades smm_* (ver docs/RIGS.md)">Rigs base para artistas</button>
+    <button id="openCreditos">Créditos</button>
+    <div id="status"></div>
+    <input type="file" id="fileMidi" accept=".mid,.midi" hidden />
+    <input type="file" id="fileImg" accept="image/*" hidden />
+    <input type="file" id="fileVideo" accept="video/*" hidden />
+  </div>
+  <div id="biblio" class="panel" hidden>
+    <div class="head"><b>Biblioteca</b><span id="bqCount"></span><button id="closeBiblio" title="Cerrar">✕</button></div>
+    <input id="bqText" type="search" placeholder="Buscar título, compositor, instrumento…" />
+    <div class="filtros">
+      <select id="bqGen" title="Género"></select>
+      <select id="bqEra" title="Época o colección"></select>
+      <select id="bqInst" title="Instrumentos"></select>
+      <select id="bqDur" title="Duración"><option value="">Cualquier duración</option><option value="0-60">Menos de 1 min</option><option value="60-180">1 a 3 min</option><option value="180-420">3 a 7 min</option><option value="420-1e9">Más de 7 min</option></select>
+      <select id="bqOrden" title="Orden"><option value="t">Por título</option><option value="c">Por compositor</option><option value="s">Por duración</option><option value="p">Más partes primero</option></select>
+      <button id="bqAzar" title="Una obra al azar entre las que se ven">Al azar</button>
+    </div>
+    <ul id="bqList"></ul>
+  </div>
+  <div id="creditos" class="panel" hidden>
+    <div class="head"><strong>Créditos</strong><button id="closeCreditos" title="Cerrar">✕</button></div>
+    <div id="credList"></div>
+  </div>
+  <div id="config" class="panel" hidden>
+    <div class="head"><b>Configuración</b><button id="closeConfig" title="Cerrar">✕</button></div>
+    <label>Escenario</label>
+    <select id="escena"></select>
+    <p class="note" id="escenaNota" hidden>Foto panorámica (HDRI) de Poly Haven, CC0: ilumina las máquinas y se proyecta en el piso. Viaja a Blender al exportar.</p>
+    <div class="row"><span>Nieve</span><select id="nieve"><option value="auto">Automática (escenarios de invierno)</option><option value="si">Siempre</option><option value="no">Nunca</option></select></div>
+    <div id="bgBlock">
+    <label>Fondo</label>
+    <select id="bgMode">
+      <option value="color">Color sólido</option>
+      <option value="degradado">Degradado</option>
+      <option value="estrellas">Noche estrellada</option>
+      <option value="imagen">Imagen</option>
+      <option value="video">Video</option>
+    </select>
+    <div class="row" data-for="color degradado estrellas imagen video"><span>Color del fondo y la niebla</span><input type="color" id="bgColor" value="#050608" /></div>
+    <div class="row" data-for="degradado"><span>Arriba</span><input type="color" id="bgTop" value="#0b1026" /></div>
+    <div class="row" data-for="degradado"><span>Abajo</span><input type="color" id="bgBottom" value="#2a1830" /></div>
+    <div class="row" data-for="imagen"><button id="pickImg">Elegir imagen…</button><em id="imgName"></em></div>
+    <div class="row" data-for="video"><button id="pickVideo">Elegir video…</button><em id="videoName"></em></div>
+    <p class="note" data-for="imagen video">Se proyecta en una pantalla cilíndrica detrás de las máquinas. El video sigue a la música; al exportar, Blender recibe el archivo original.</p>
+    </div>
+    <label>Plataformas</label>
+    <div class="row"><span>Estilo</span><select id="plEstilo"></select></div>
+    <p class="note">Alturas para las máquinas y elevadores que suben y bajan con la música (también en Blender). Cada máquina se puede ajustar abajo.</p>
+    <details id="plDet"><summary>Ajustar por máquina</summary><div id="plList"></div><button id="plReset" title="Quita los ajustes propios y vuelve a lo que propone el estilo">Volver al estilo</button></details>
+    <label>Efectos</label>
+    <div class="row"><span>Luces sobre las máquinas</span><input type="checkbox" id="fxLights" checked /></div>
+    <div class="row"><span>Láseres</span><input type="checkbox" id="fxLasers" checked /></div>
+    <div class="row"><span>Fuegos artificiales</span><input type="checkbox" id="fxFireworks" checked /></div>
+    <div class="row"><span>Cantidad de fuegos</span><input type="range" id="fxDensity" min="0.3" max="2.5" step="0.1" value="1" /></div>
+    <div class="row"><span>Intensidad</span><input type="range" id="fxIntensity" min="0.2" max="2" step="0.05" value="1" /></div>
+    <div class="row"><span>Resplandor</span><input type="range" id="fxBloom" min="0" max="1.5" step="0.05" value="0.6" /></div>
+    <label>Exposición <em id="expVal"></em></label>
+    <input type="range" id="exposure" min="0.5" max="2.2" step="0.05" value="1.3" />
+    <div class="row web-only"><span>Mostrar "Exportar para Blender"</span><input type="checkbox" id="showExport" /></div>
+  </div>
+  <div id="taller" class="panel" hidden>
+    <div class="head"><b>Taller de instrumentos</b><button id="closeTaller">Volver a la obra</button></div>
+    <div class="trow">
+      <label>Máquina <select id="tMachine"></select></label>
+      <label>Sonido <select id="tInst"></select></label>
+      <label>Articulación <select id="tArt"></select></label>
+      <label>Intensidad <input type="range" id="tVel" min="0.2" max="1" step="0.05" value="0.75" /></label>
+      <button id="tDemo">▶ Demostración</button>
+    </div>
+    <canvas id="tKeys"></canvas>
+    <div class="note" id="tHelp">Toca con el ratón o con el teclado: Z S X D C V G B H N J M (octava baja) y Q 2 W 3 E R 5 T 6 Y 7 U (alta). Flechas: cambiar de octava. Arrastra para girar la cámara.</div>
+  </div>
+  <div id="editor" class="panel" hidden>
+    <div class="trow">
+      <strong>Editor MIDI</strong>
+      <label>Parte <select id="edPart"></select></label>
+      <label>Rejilla <select id="edGrid">
+        <option value="1">negra</option><option value="0.5">corchea</option><option value="0.25" selected>semicorchea</option>
+        <option value="0.125">fusa</option><option value="0.3333333">tresillo de corchea</option><option value="0">libre</option>
+      </select></label>
+      <label>Fuerza <input type="range" id="edVel" min="1" max="127" value="96" /></label>
+      <label title="Hacer sonar las notas al tocarlas"><input type="checkbox" id="edHear" checked /> Escuchar</label>
+      <button id="edUndo" title="Deshacer (Ctrl+Z)">↶</button>
+      <button id="edRedo" title="Rehacer (Ctrl+Mayús+Z)">↷</button>
+      <button id="edDel" title="Borrar (Supr)">Borrar</button>
+      <button id="edRevert" title="Volver al MIDI original">Original</button>
+      <button id="edSave" title="Descargar el MIDI editado">Guardar .mid</button>
+      <span id="edInfo"></span>
+      <button id="closeEditor" title="Cerrar">✕</button>
+    </div>
+    <canvas id="edRoll"></canvas>
+    <div class="note">Clic: seleccionar (Mayús suma) · arrastrar: mover · borde derecho: alargar · doble clic: nota nueva · recuadro: seleccionar varias · franja de abajo: fuerza · Supr, Ctrl+Z, Ctrl+A, Ctrl+C/V, flechas · rueda: subir/bajar, Mayús+rueda: tiempo, Ctrl+rueda: zoom, Alt+rueda: alto de fila</div>
+  </div>
+  <div id="partFranja" hidden><select id="partSel" title="Qué parte se ve en la franja"></select><div id="partFranjaIn"></div><div id="partFranjaClave"></div><i id="partFranjaCursor"></i></div>
+  <div id="partPagina" hidden>
+    <div id="partPaginaHead"><b>Partitura</b><span>Sonido real (sin transportar) · clic en un compás para saltar ahí · espacio: tocar/pausa · P: cambiar de vista</span><select id="partZoom" title="Tamaño"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.2">120 %</option></select><button id="partPaginaClose" title="Cerrar">✕</button></div>
+    <div id="partPaginaWrap"><div id="partPaginaIn"></div><i id="partPaginaCursor"></i></div>
+  </div>
+  <button id="mostrar" title="Mostrar los paneles (tecla H)">☰</button>
+  <div id="hint">Espacio: tocar/pausa · arrastra un .mid o una imagen aquí · clic en la partitura para saltar</div>
+  <div id="transport" class="panel">
+    <button id="play" title="Tocar (espacio)">▶</button>
+    <canvas id="roll"></canvas>
+    <div id="time">0:00.0 / 0:00</div>
+  </div>
+  <div id="drop">Suelta un MIDI o una imagen</div>
+</body>
+</html>
